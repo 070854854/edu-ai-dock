@@ -1,101 +1,59 @@
 {
   "protocol_version": 2,
   "id": "zfsoft",
-  "name": {
-    "zh-CN": "正方教务（jwglxt 网页版）",
-    "en": "ZFSoft (jwglxt web)",
-    "zh-TW": "正方教務（jwglxt 網頁版）",
-    "zh-HK": "正方教務（jwglxt 網頁版）",
-    "ja": "正方教務（jwglxt Web版）"
-  },
-  "description": {
-    "zh-CN": "正方新版教务（jwglxt）纯 HTTP 直连：填写网页登录后的 Cookie 后同步学期课表、查询成绩与考试安排。",
-    "en": "ZFSoft jwglxt over plain HTTP: paste the browser session cookie to sync the term timetable and load grades and exams.",
-    "zh-TW": "正方新版教務（jwglxt）純 HTTP 直連：填寫網頁登入後的 Cookie 後同步學期課表、查詢成績與考試安排。",
-    "zh-HK": "正方新版教務（jwglxt）純 HTTP 直連：填寫網頁登入後的 Cookie 後同步學期課表、查詢成績與考試安排。",
-    "ja": "正方教務（jwglxt）を HTTP で直接取得：ブラウザの Cookie を貼り付けて学期の時間割・成績・試験を取得します。"
-  },
+  "name": "正方教务（jwglxt 网页版）",
+  "description": "正方新版教务（jwglxt）纯 HTTP 直连：填写网页登录后的 Cookie 后同步学期课表、查询成绩与考试安排。",
   "version": "1.0.0",
   "maintainer": "NexioSchedule",
   "category": "tool",
   "fields": [
     {
-      "key": "baseUrl",
-      "label": {
-        "zh-CN": "教务地址（含 /jwglxt）",
-        "en": "Base URL (incl. /jwglxt)",
-        "zh-TW": "教務網址（含 /jwglxt）",
-        "zh-HK": "教務網址（含 /jwglxt）",
-        "ja": "教務 URL（/jwglxt を含む）"
-      },
-      "kind": "url",
-      "required": true,
-      "default": ""
-    },
-    {
       "key": "xh",
-      "label": {
-        "zh-CN": "学号",
-        "en": "Student ID",
-        "zh-TW": "學號",
-        "zh-HK": "學號",
-        "ja": "学籍番号"
-      },
+      "label": "学号",
       "kind": "text",
       "required": true,
-      "default": ""
+      "default": "",
+      "group": "账号配置"
     },
     {
       "key": "cookie",
-      "label": {
-        "zh-CN": "Cookie（登录后从浏览器复制）",
-        "en": "Cookie (copy from browser after login)",
-        "zh-TW": "Cookie（登入後從瀏覽器複製）",
-        "zh-HK": "Cookie（登入後從瀏覽器複製）",
-        "ja": "Cookie（ログイン後のブラウザからコピー）"
-      },
+      "label": "Cookie（登录后从浏览器复制）",
       "kind": "secret",
       "required": true,
-      "default": ""
+      "default": "",
+      "group": "账号配置"
+    },
+    {
+      "key": "baseUrl",
+      "label": "教务地址（含 /jwglxt）",
+      "kind": "url",
+      "required": true,
+      "default": "",
+      "group": "教务设置"
     },
     {
       "key": "xnm",
-      "label": {
-        "zh-CN": "学年起始年（留空自动）",
-        "en": "Academic year start (auto if blank)",
-        "zh-TW": "學年起始年（留空自動）",
-        "zh-HK": "學年起始年（留空自動）",
-        "ja": "学年開始年（空欄で自動）"
-      },
+      "label": "学年起始年（留空自动）",
       "kind": "text",
       "required": false,
-      "default": ""
+      "default": "",
+      "group": "教务设置"
     },
     {
       "key": "xqm",
-      "label": {
-        "zh-CN": "学期代码（3=第一学期，12=第二学期，留空自动）",
-        "en": "Term code (3=fall, 12=spring, auto if blank)",
-        "zh-TW": "學期代碼（3=第一學期，12=第二學期，留空自動）",
-        "zh-HK": "學期代碼（3=第一學期，12=第二學期，留空自動）",
-        "ja": "学期コード（3=前期，12=後期，空欄で自動）"
-      },
+      "label": "学期代码（3=第一学期，12=第二学期，留空自动）",
       "kind": "text",
       "required": false,
-      "default": ""
+      "default": "",
+      "group": "教务设置"
     },
     {
       "key": "weeks",
-      "label": {
-        "zh-CN": "总周数",
-        "en": "Total weeks",
-        "zh-TW": "總週數",
-        "zh-HK": "總週數",
-        "ja": "総週数"
-      },
+      "label": "总周数",
       "kind": "text",
       "required": false,
-      "default": "20"
+      "default": "20",
+      "group": "教务设置"
     }
   ],
   "defs": {
@@ -109,20 +67,8 @@
     {
       "id": "timetable",
       "kind": "timetable",
-      "title": {
-        "zh-CN": "学期课表",
-        "en": "Timetable",
-        "zh-TW": "學期課表",
-        "zh-HK": "學期課表",
-        "ja": "学期の時間割"
-      },
-      "action": {
-        "zh-CN": "同步学期课表",
-        "en": "Sync timetable",
-        "zh-TW": "同步學期課表",
-        "zh-HK": "同步學期課表",
-        "ja": "時間割を同期"
-      },
+      "title": "学期课表",
+      "action": "同步学期课表",
       "request": {
         "method": "POST",
         "url": "trim(baseUrl) + '/kbcx/xskbcx_cxXsgrkb.html?gnmkdm=N2151&su=' + xh",
@@ -172,13 +118,7 @@
     {
       "id": "grades",
       "kind": "records",
-      "action": {
-        "zh-CN": "查询成绩",
-        "en": "Load grades",
-        "zh-TW": "查詢成績",
-        "zh-HK": "查詢成績",
-        "ja": "成績を取得"
-      },
+      "action": "查询成绩",
       "request": {
         "method": "POST",
         "url": "trim(baseUrl) + '/cjcx/cjcx_cxDgXscj.html?doType=query&gnmkdm=N305005'",
@@ -218,69 +158,33 @@
       "rows": "largestRows(body)",
       "columns": [
         {
-          "label": {
-            "zh-CN": "成绩",
-            "en": "Score",
-            "zh-TW": "成績",
-            "zh-HK": "成績",
-            "ja": "評点"
-          },
+          "label": "成绩",
           "expr": "pick(row, ['cj', 'zpcj'])",
           "key": "score"
         },
         {
-          "label": {
-            "zh-CN": "绩点",
-            "en": "GPA",
-            "zh-TW": "績點",
-            "zh-HK": "績點",
-            "ja": "GPA"
-          },
+          "label": "绩点",
           "expr": "pick(row, ['jd'])",
           "key": "gpa"
         },
         {
-          "label": {
-            "zh-CN": "学分",
-            "en": "Credits",
-            "zh-TW": "學分",
-            "zh-HK": "學分",
-            "ja": "単位"
-          },
+          "label": "学分",
           "expr": "pick(row, ['xf'])",
           "key": "credits"
         },
         {
-          "label": {
-            "zh-CN": "学期",
-            "en": "Term",
-            "zh-TW": "學期",
-            "zh-HK": "學期",
-            "ja": "学期"
-          },
+          "label": "学期",
           "expr": "pick(row, ['xqmmc', 'xqm'])",
           "key": "term"
         }
       ],
       "rowTitle": "pick(row, ['kcmc', 'kcbm'])",
-      "title": {
-        "zh-CN": "成绩查询",
-        "en": "Grades",
-        "zh-TW": "成績查詢",
-        "zh-HK": "成績查詢",
-        "ja": "成績照会"
-      }
+      "title": "成绩查询"
     },
     {
       "id": "exams",
       "kind": "records",
-      "action": {
-        "zh-CN": "查询考试安排",
-        "en": "Load exams",
-        "zh-TW": "查詢考試安排",
-        "zh-HK": "查詢考試安排",
-        "ja": "試験日程を取得"
-      },
+      "action": "查询考试安排",
       "request": {
         "method": "POST",
         "url": "trim(baseUrl) + '/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105'",
@@ -320,58 +224,28 @@
       "rows": "largestRows(body)",
       "columns": [
         {
-          "label": {
-            "zh-CN": "考试",
-            "en": "Exam",
-            "zh-TW": "考試",
-            "zh-HK": "考試",
-            "ja": "試験"
-          },
+          "label": "考试",
           "expr": "pick(row, ['ksmc', 'ksxz'])",
           "key": "examName"
         },
         {
-          "label": {
-            "zh-CN": "时间",
-            "en": "Time",
-            "zh-TW": "時間",
-            "zh-HK": "時間",
-            "ja": "日時"
-          },
+          "label": "时间",
           "expr": "pick(row, ['kssj', 'ksqssj'])",
           "key": "time"
         },
         {
-          "label": {
-            "zh-CN": "地点",
-            "en": "Room",
-            "zh-TW": "地點",
-            "zh-HK": "地點",
-            "ja": "教室"
-          },
+          "label": "地点",
           "expr": "pick(row, ['cdmc', 'jsmc'])",
           "key": "location"
         },
         {
-          "label": {
-            "zh-CN": "座位号",
-            "en": "Seat",
-            "zh-TW": "座位號",
-            "zh-HK": "座位號",
-            "ja": "座席番号"
-          },
+          "label": "座位号",
           "expr": "pick(row, ['zwh', 'zwxh'])",
           "key": "seat"
         }
       ],
       "rowTitle": "pick(row, ['kcmc', 'ksmc'])",
-      "title": {
-        "zh-CN": "考试安排",
-        "en": "Exams",
-        "zh-TW": "考試安排",
-        "zh-HK": "考試安排",
-        "ja": "試験日程"
-      }
+      "title": "考试安排"
     }
   ]
 }

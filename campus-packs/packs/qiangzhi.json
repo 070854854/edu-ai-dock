@@ -1,66 +1,40 @@
 {
   "protocol_version": 2,
   "id": "qiangzhi",
-  "name": {
-    "zh-CN": "强智教务（智校园接口）",
-    "en": "Qiangzhi (ZhiXiaoYuan API)",
-    "zh-TW": "強智教務（智校園介面）",
-    "zh-HK": "強智教務（智校園介面）",
-    "ja": "強智教務（智キャンパスAPI）"
-  },
+  "name": "强智教务（智校园接口）",
   "description": "强智教务 App 开放接口纯 HTTP 直连：账号取 token 后同步学期课表、查询成绩、考试与空教室。接口地址填教务域名的 /app.do（部分 ASPX 版本为 /app/app.ashx）。",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "maintainer": "NexioSchedule",
   "category": "tool",
   "fields": [
     {
-      "key": "baseUrl",
-      "kind": "url",
-      "required": true,
-      "label": {
-        "zh-CN": "接口地址（…/app.do 或 …/app/app.ashx）",
-        "en": "API URL (…/app.do or …/app/app.ashx)",
-        "zh-TW": "介面位址（…/app.do 或 …/app/app.ashx）",
-        "zh-HK": "介面位址（…/app.do 或 …/app/app.ashx）",
-        "ja": "API URL（…/app.do または …/app/app.ashx）"
-      }
-    },
-    {
       "key": "xh",
       "kind": "text",
       "required": true,
-      "label": {
-        "zh-CN": "学号",
-        "en": "Student ID",
-        "zh-TW": "學號",
-        "zh-HK": "學號",
-        "ja": "学籍番号"
-      }
+      "label": "学号",
+      "group": "账号配置"
     },
     {
       "key": "pwd",
       "kind": "secret",
       "required": true,
-      "label": {
-        "zh-CN": "密码",
-        "en": "Password",
-        "zh-TW": "密碼",
-        "zh-HK": "密碼",
-        "ja": "パスワード"
-      }
+      "label": "密码",
+      "group": "账号配置"
+    },
+    {
+      "key": "baseUrl",
+      "kind": "url",
+      "required": true,
+      "label": "接口地址（…/app.do 或 …/app/app.ashx）",
+      "group": "教务设置"
     },
     {
       "key": "weeks",
       "kind": "text",
       "required": false,
       "default": "20",
-      "label": {
-        "zh-CN": "总周数（默认 20）",
-        "en": "Total weeks (default 20)",
-        "zh-TW": "總週數（預設 20）",
-        "zh-HK": "總週數（預設 20）",
-        "ja": "総週数（既定 20）"
-      }
+      "label": "总周数（默认 20）",
+      "group": "教务设置"
     }
   ],
   "prepare": [
@@ -85,13 +59,7 @@
       },
       "check": "str(body[\"token\"]) != \"\"",
       "message": "str(body[\"msg\"])",
-      "error": {
-        "zh-CN": "登录失败：请检查学号、密码与接口地址",
-        "en": "Sign-in failed: check student ID, password and API URL",
-        "zh-TW": "登入失敗：請檢查學號、密碼與介面位址",
-        "zh-HK": "登入失敗：請檢查學號、密碼與介面位址",
-        "ja": "ログインに失敗しました。学籍番号・パスワード・API URL を確認してください"
-      },
+      "error": "登录失败：请检查学号、密码与接口地址",
       "outputs": [
         [
           "token",
@@ -133,20 +101,8 @@
     {
       "id": "timetable",
       "kind": "timetable",
-      "title": {
-        "zh-CN": "学期课表",
-        "en": "Timetable",
-        "zh-TW": "學期課表",
-        "zh-HK": "學期課表",
-        "ja": "学期の時間割"
-      },
-      "action": {
-        "zh-CN": "同步课表",
-        "en": "Sync timetable",
-        "zh-TW": "同步課表",
-        "zh-HK": "同步課表",
-        "ja": "時間割を同期"
-      },
+      "title": "学期课表",
+      "action": "同步课表",
       "request": {
         "method": "GET",
         "url": "trim(baseUrl)",
@@ -184,28 +140,16 @@
         "group": "pick(row, [\"jxbmc\", \"bjmc\"])",
         "teacher": "pick(row, [\"jsxm\", \"rkjs\"])",
         "room": "pick(row, [\"jsmc\", \"cdmc\", \"skdd\"])",
-        "sections": "let t = trim(str(row['kcsj'])); let ws = weekRanges(str(row['kkzc'])); let inWeek = len(ws) == 0 || has(ws, week); inWeek ? (len(t) >= 5 ? [int(substring(t, 1, 3)), int(substring(t, 3, 5))] : (len(t) == 4 ? [int(substring(t, 0, 2)), int(substring(t, 2, 4))] : null)) : null",
+        "sections": "let t = trim(str(row['kcsj'])); let j = trim(str(pick(row, ['jcs']))); let ws = weekRanges(str(row['kkzc'])); let inWeek = len(ws) == 0 || has(ws, week); inWeek ? (len(t) >= 5 ? [int(substring(t, 1, 3)), int(substring(t, 3, 5))] : (len(t) == 4 ? [int(substring(t, 0, 2)), int(substring(t, 2, 4))] : (len(j) > 0 ? sections('', replace(replace(j, '—', '-'), '，', ',')) : null))) : null",
         "note": "pick(row, ['bz'])"
       }
     },
     {
       "id": "grades",
       "kind": "records",
-      "title": {
-        "zh-CN": "成绩查询",
-        "en": "Grades",
-        "zh-TW": "成績查詢",
-        "zh-HK": "成績查詢",
-        "ja": "成績照会"
-      },
+      "title": "成绩查询",
       "rowTitle": "pick(row, ['kcmc'])",
-      "action": {
-        "zh-CN": "查询成绩",
-        "en": "Load grades",
-        "zh-TW": "查詢成績",
-        "zh-HK": "查詢成績",
-        "ja": "成績を取得"
-      },
+      "action": "查询成绩",
       "request": {
         "method": "GET",
         "url": "trim(baseUrl)",
@@ -230,57 +174,27 @@
       "rows": "let r = largestRows(body); len(r) > 0 ? r : [body]",
       "columns": [
         {
-          "label": {
-            "zh-CN": "成绩",
-            "en": "Score",
-            "zh-TW": "成績",
-            "zh-HK": "成績",
-            "ja": "点"
-          },
+          "label": "成绩",
           "expr": "pick(row, ['zcj', 'cj'])",
           "key": "score"
         },
         {
-          "label": {
-            "zh-CN": "学分",
-            "en": "Credits",
-            "zh-TW": "學分",
-            "zh-HK": "學分",
-            "ja": "単位"
-          },
+          "label": "学分",
           "expr": "pick(row, ['xf'])",
           "key": "credits"
         },
         {
-          "label": {
-            "zh-CN": "学期",
-            "en": "Term",
-            "zh-TW": "學期",
-            "zh-HK": "學期",
-            "ja": "学期"
-          },
+          "label": "学期",
           "expr": "pick(row, ['xqmc', 'xnxqid', 'xnxq'])",
           "key": "term"
         },
         {
-          "label": {
-            "zh-CN": "课程性质",
-            "en": "Course type",
-            "zh-TW": "課程性質",
-            "zh-HK": "課程性質",
-            "ja": "科目区分"
-          },
+          "label": "课程性质",
           "expr": "pick(row, ['kcxzmc', 'kcxz', 'kxz'])",
           "key": "type"
         },
         {
-          "label": {
-            "zh-CN": "课程类别",
-            "en": "Category",
-            "zh-TW": "課程類別",
-            "zh-HK": "課程類別",
-            "ja": "科目分類"
-          },
+          "label": "课程类别",
           "expr": "pick(row, ['kclbmc'])",
           "key": "category"
         }
@@ -289,21 +203,9 @@
     {
       "id": "exams",
       "kind": "records",
-      "title": {
-        "zh-CN": "考试安排",
-        "en": "Exams",
-        "zh-TW": "考試安排",
-        "zh-HK": "考試安排",
-        "ja": "試験日程"
-      },
+      "title": "考试安排",
       "rowTitle": "pick(row, ['kcmc', 'ksmc'])",
-      "action": {
-        "zh-CN": "查询考试",
-        "en": "Load exams",
-        "zh-TW": "查詢考試",
-        "zh-HK": "查詢考試",
-        "ja": "試験を取得"
-      },
+      "action": "查询考试",
       "request": {
         "method": "GET",
         "url": "trim(baseUrl)",
@@ -324,57 +226,27 @@
       "rows": "let r = largestRows(body); len(r) > 0 ? r : [body]",
       "columns": [
         {
-          "label": {
-            "zh-CN": "时间",
-            "en": "Time",
-            "zh-TW": "時間",
-            "zh-HK": "時間",
-            "ja": "日時"
-          },
+          "label": "时间",
           "expr": "pick(row, ['ksqssj', 'ksrq'])",
           "key": "time"
         },
         {
-          "label": {
-            "zh-CN": "节次",
-            "en": "Session",
-            "zh-TW": "節次",
-            "zh-HK": "節次",
-            "ja": "時限"
-          },
+          "label": "节次",
           "expr": "pick(row, ['ksjc'])",
           "key": "session"
         },
         {
-          "label": {
-            "zh-CN": "地点",
-            "en": "Room",
-            "zh-TW": "地點",
-            "zh-HK": "地點",
-            "ja": "会場"
-          },
+          "label": "地点",
           "expr": "pick(row, ['jsmc', 'kscd', 'ksdd'])",
           "key": "location"
         },
         {
-          "label": {
-            "zh-CN": "座位",
-            "en": "Seat",
-            "zh-TW": "座位",
-            "zh-HK": "座位",
-            "ja": "座席"
-          },
+          "label": "座位",
           "expr": "pick(row, ['zwh'])",
           "key": "seat"
         },
         {
-          "label": {
-            "zh-CN": "备注",
-            "en": "Note",
-            "zh-TW": "備註",
-            "zh-HK": "備註",
-            "ja": "備考"
-          },
+          "label": "备注",
           "expr": "pick(row, ['bz'])",
           "key": "note"
         }
@@ -383,21 +255,9 @@
     {
       "id": "classrooms",
       "kind": "records",
-      "title": {
-        "zh-CN": "空教室查询",
-        "en": "Empty classrooms",
-        "zh-TW": "空教室查詢",
-        "zh-HK": "空教室查詢",
-        "ja": "空き教室"
-      },
+      "title": "空教室查询",
       "rowTitle": "pick(row, ['jsmc'])",
-      "action": {
-        "zh-CN": "查询空教室",
-        "en": "Load empty classrooms",
-        "zh-TW": "查詢空教室",
-        "zh-HK": "查詢空教室",
-        "ja": "空き教室を取得"
-      },
+      "action": "查询空教室",
       "request": {
         "method": "GET",
         "url": "trim(baseUrl)",
@@ -422,35 +282,17 @@
       "rows": "let r = largestRows(body); len(r) > 0 ? r : [body]",
       "columns": [
         {
-          "label": {
-            "zh-CN": "教学楼",
-            "en": "Building",
-            "zh-TW": "教學樓",
-            "zh-HK": "教學樓",
-            "ja": "校舎"
-          },
+          "label": "教学楼",
           "expr": "pick(row, ['jzwmc'])",
           "key": "building"
         },
         {
-          "label": {
-            "zh-CN": "校区",
-            "en": "Campus",
-            "zh-TW": "校區",
-            "zh-HK": "校區",
-            "ja": "キャンパス"
-          },
+          "label": "校区",
           "expr": "pick(row, ['xqmc'])",
           "key": "campus"
         },
         {
-          "label": {
-            "zh-CN": "容量",
-            "en": "Capacity",
-            "zh-TW": "容量",
-            "zh-HK": "容量",
-            "ja": "収容"
-          },
+          "label": "容量",
           "expr": "pick(row, ['yxzws', 'zws'])",
           "key": "capacity"
         }

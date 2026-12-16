@@ -29,8 +29,7 @@ NexioSchedule 通过 `CampusPackRepository` 读取本目录（GitHub / Gitee 两
 
 - `protocol_version`：当前为 2；高于客户端支持版本时客户端会整体忽略该索引/包。
 - `id`：小写字母/数字/`-`/`_`，`path` 必须为 `packs/<id>.json`。
-- 展示文本（`name` / `description` / `title` / `action` / 字段 `label` / 列 `label`）支持两种写法：
-  纯字符串（默认简体中文）或语言表 `{"zh-CN":"…","zh-TW":"…","zh-HK":"…","ja":"…","en":"…"}`。
+- 展示文本（`name` / `description` / `title` / `action` / 字段 `label` / 列 `label` / `group`）统一为纯字符串，不支持多语言。
 
 ## 功能包清单 `packs/<id>.json`
 
@@ -39,12 +38,13 @@ NexioSchedule 通过 `CampusPackRepository` 读取本目录（GitHub / Gitee 两
 | `protocol_version` | 固定 2 |
 | `id` / `version` / `maintainer` | 基本信息，`id` 与索引一致 |
 | `category` | 分类：`school`（学校专属，默认）或 `tool`（通用工具），对应登录方式页的两个分类标签 |
-| `name` / `description` | 本地化展示文本 |
-| `fields` | 账号配置项：`key`、`label`、`kind`（`text` / `secret` / `url`）、`required`、`default`；`secret` 字段已保存时留空表示沿用旧值 |
+| `name` / `description` | 展示文本（纯字符串） |
+| `fields` | 账号配置项：`key`、`label`、`kind`（`text` / `secret` / `url`）、`required`、`default`、`group`（可选，表单分组标题；不填归入「账号配置」）；同组字段在界面合并为一张卡片；`secret` 字段已保存时留空表示沿用旧值 |
 | `login` | 自动登录配置（可选）：每次同步前先执行，支持验证码图片识别与失败重试，成功后输出合并进后续请求环境 |
 | `prepare` | 预请求步骤数组（可选）：同步课表或查询记录前按顺序执行一次，用于登录取 token / 取当前学期 |
 | `defs` | 包内函数定义：`名字 -> 表达式`，供请求与映射复用 |
 | `capabilities` | 能力列表，每项一个可执行入口（`id`、`kind`、`title`、`action`） |
+| `library` | 学校专属适配可选：引用脚本库里的课表导入适配（`school_id`、`school_name`、`adapter_id`、`adapter_name`、`asset_js_path`、`import_url`、`maintainer`）；应用会自动从脚本库下载对应脚本并选中为课表更新来源，无需跳转页面或手动选择适配器，也无需在功能包里填总周数；同校多个适配器时按 `maintainer` 精确选择贡献者。校园「更新」页会直接在 WebView 里加载教务入口并自动执行该脚本，弹窗自动处理（alert 自动确认、prompt 用默认值、单选按默认项），目标课表自动选当前课表 |
 
 ### 预请求 `prepare`
 
@@ -107,7 +107,7 @@ NexioSchedule 通过 `CampusPackRepository` 读取本目录（GitHub / Gitee 两
 
 - `request`：通用请求规格
 - `rows`：响应体 `body` → 行数组的表达式（常用内置 `largestRows(body)` 取最大对象数组）
-- `title`：本地化展示标题（字符串或 `{ "zh-CN": … }`）
+- `title`：展示标题（纯字符串）
 - `rowTitle`：行 `row` → 标题表达式（旧包把表达式写在 `title` 里仍兼容，此时展示标题回退到 `action`）
 - `columns`：[{ `label?`, `expr`, `key?` }] 每列从 `row` 取值，空值自动省略；`key` 为可选语义键（如考试 `time`/`location`/`seat`/`examName`/`note`，成绩 `score`/`credits`/`gpa`），供应用映射日程、汇总学分
 
@@ -118,7 +118,7 @@ NexioSchedule 通过 `CampusPackRepository` 读取本目录（GitHub / Gitee 两
 > `chengfang` 包走乘方教务 `/new/student`：粘贴登录 Cookie；`prepare` 以 `raw` 方式拉 `xsgrkb/week.page` 并用 `regexFirst` 提取选中学期（可被字段 `xnxqdm` 覆盖）；课表走 `xsgrkb/getCalendarWeekDatas`（`zc` 为逗号周次列表，`ps`/`pe` 起止节、`xq` 星期），成绩走 `xskccj/kccjDatas`，考试走 `xsksrw/paginateXsksrw`。
 > `jsxsd` 包走旧强智网页 `/jsxsd`：粘贴登录 Cookie；`raw` 拉 `xskb/xskb_list.do` 的课表 HTML，用 `regexAll` 逐行/逐单元格提取 `div.kbcontent` 块，再读 `font[title=老师/周次/节次/教室]`，星期取单元格列下标（周一..周日），节次兼容 `[0102节]` 与 `1-2节`。
 > `zf_old` 包走旧版正方 ASP.NET：填写学号并粘贴登录 Cookie；`prepare` 先 `raw` 拉 `xs_main.aspx` 取 `xm`，课表 `raw` 拉 `xskbcx.aspx`，用 `htmlGrid` 展开带 `rowspan`/`colspan` 的 HTML 表格，再按「星期列表头 + 单元格内 `kbcontent` 块」解析课程名、周次、节次、老师与教室（默认当前学期）。
-> `fafu` 包是福建农林大学专属适配（旧正方 ASP.NET，`jwgl.fafu.edu.cn`，金山学院填 `jsxyjwgl.fafu.edu.cn`）：填写学号 + 密码，`login` 自动获取 `/default2.aspx` 跳转后的 `/(token)/` 路径会话、拉取 `CheckCode.aspx` 用 `zfCaptcha` 识别并提交登录，最多重试 4 次；该站会话主要靠路径令牌而非 Cookie，因此后续请求统一使用登录输出的 `sBase`。`prepare` 拉 `xs_main.aspx` 取 `xm`；课表走 `xskbcx.aspx`（`N121603`），成绩默认走 `xscjcx_dq_fafu.aspx`（`N121605`，可用字段 `scorePage` 切换为 `xscjcx_dq.aspx`），考试走 `xskscx.aspx`（`N121604`）；成绩/考试用 `htmlGrids` 遍历所有表格并按表头关键词（课程名称/成绩/学分/绩点、考试科目/考试时间/地点/座位号）动态定位列，页面为 GBK 编码。
+> `fafu` 包是福建农林大学专属适配（旧正方 ASP.NET，`jwgl.fafu.edu.cn`，金山学院填 `jsxyjwgl.fafu.edu.cn`）：填写学号 + 密码，`login` 自动获取 `/default2.aspx` 跳转后的 `/(token)/` 路径会话、拉取 `CheckCode.aspx` 用 `zfCaptcha` 识别并提交登录，最多重试 4 次；该站会话主要靠路径令牌而非 Cookie，因此后续请求统一使用登录输出的 `sBase`。`prepare` 拉 `xs_main.aspx` 取 `xm`；成绩默认走 `xscjcx_dq_fafu.aspx`（`N121605`，可用字段 `scorePage` 切换为 `xscjcx_dq.aspx`），考试走 `xskscx.aspx`（`N121604`），选修学分走 `xskscx.aspx`；成绩/考试用 `htmlGrids` 遍历所有表格并按表头关键词（课程名称/成绩/学分/绩点、考试科目/考试时间/地点/座位号）动态定位列，页面为 GBK 编码。课表更新不写在功能包里，而是通过 `library` 指向脚本库中贡献者为 `Nexio课程表` 的 `FAFU_01`（`resources/FAFU/fafu.js`），应用安装该包时自动下载贡献者为 `Nexio课程表` 的脚本并设为课表更新来源；校园「更新」页自动执行脚本并自动应答弹窗，目标课表默认当前课表。
 > `eams` 包走树维 / 金智 EAMS：粘贴登录 Cookie；`prepare` 拉 `courseTableForStd.action` 取当前学期 `value` 与 `ids`，课表以表单 POST `courseTableForStd!courseTable.action`，用 `regexAll`/`split` 解析页面脚本里的 `tableN.marshalTable` 配置与 `new TaskActivity(...)` 的 `bits` 周次位图，展开为整学期课表（总周数默认 25，可在字段 `weeks` 调整）。
 > `jinzhi` 包走金智新教务 `neweas`：在教务网页登录后从浏览器请求头复制 `X-Token` 填入配置；`prepare` 调 `/api/exam/selectById` 取学生号、`/api/semester/list` 取当前学期，课表走 `/api/teachTask/list`（按 `lessType` 过滤单双周），成绩走 `/api/grade/select`，考试走 `/api/exam/list`。
 

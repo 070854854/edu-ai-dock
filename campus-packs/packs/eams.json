@@ -1,59 +1,32 @@
 {
   "protocol_version": 2,
   "id": "eams",
-  "name": {
-    "zh-CN": "树维教务（EAMS）",
-    "en": "TreeWay EAMS",
-    "zh-TW": "樹維教務（EAMS）",
-    "zh-HK": "樹維教務（EAMS）",
-    "ja": "樹維教務（EAMS）"
-  },
-  "version": "1.0.0",
+  "name": "树维教务（EAMS）",
+  "version": "1.1.0",
   "maintainer": "NexioSchedule",
   "category": "tool",
-  "description": {
-    "zh-CN": "树维 / 金智 EAMS 教务（courseTableForStd.action）纯 HTTP 直连：填写网页登录后的 Cookie 后，解析课表页内嵌课表脚本并展开整学期课表。",
-    "en": "TreeWay EAMS over plain HTTP: paste the browser session cookie to parse the embedded timetable script for the whole term.",
-    "zh-TW": "樹維 / 金智 EAMS 教務（courseTableForStd.action）純 HTTP 直連：填寫網頁登入後的 Cookie 後，解析課表頁內嵌課表腳本並展開整學期課表。",
-    "zh-HK": "樹維 / 金智 EAMS 教務（courseTableForStd.action）純 HTTP 直連：填寫網頁登入後的 Cookie 後，解析課表頁內嵌課表腳本並展開整學期課表。",
-    "ja": "樹維 / 金智 EAMS 教務（courseTableForStd.action）を純粋な HTTP で直接接続：ブラウザログイン後の Cookie を入力すると、時間割ページに埋め込まれたスクリプトを解析して学期全体の時間割を展開します。"
-  },
+  "description": "树维 / 金智 EAMS 教务（courseTableForStd.action）纯 HTTP 直连：填写网页登录后的 Cookie 后，解析课表页内嵌课表脚本并展开整学期课表。",
   "fields": [
-    {
-      "key": "baseUrl",
-      "kind": "url",
-      "required": true,
-      "label": {
-        "zh-CN": "教务地址（如 https://jw.example.edu.cn）",
-        "en": "Base URL",
-        "zh-TW": "教務地址（如 https://jw.example.edu.cn）",
-        "zh-HK": "教務地址（如 https://jw.example.edu.cn）",
-        "ja": "教務URL（例：https://jw.example.edu.cn）"
-      }
-    },
     {
       "key": "cookie",
       "kind": "secret",
       "required": true,
-      "label": {
-        "zh-CN": "Cookie（登录后从浏览器复制）",
-        "en": "Cookie (copy from browser after login)",
-        "zh-TW": "Cookie（登入後從瀏覽器複製）",
-        "zh-HK": "Cookie（登入後從瀏覽器複製）",
-        "ja": "Cookie（ログイン後にブラウザからコピー）"
-      }
+      "label": "Cookie（登录后从浏览器复制）",
+      "group": "账号配置"
+    },
+    {
+      "key": "baseUrl",
+      "kind": "url",
+      "required": true,
+      "label": "教务地址（如 https://jw.example.edu.cn）",
+      "group": "教务设置"
     },
     {
       "key": "weeks",
       "required": false,
       "default": "25",
-      "label": {
-        "zh-CN": "总周数",
-        "en": "Total weeks",
-        "zh-TW": "總週數",
-        "zh-HK": "總週數",
-        "ja": "総週数"
-      }
+      "label": "总周数",
+      "group": "教务设置"
     }
   ],
   "prepare": [
@@ -69,7 +42,7 @@
       "outputs": [
         [
           "semesterId",
-          "regexFirst(body, 'semesterCalendar\\([^)]*value\\s*:\\s*.?(\\d+)', 1)"
+          "regexFirst(body, 'semesterCalendar\\\\([^)]*value\\\\s*:\\\\s*[\\\"\\']?(\\\\d+)', 1)"
         ],
         [
           "studentId",
@@ -82,20 +55,8 @@
     {
       "id": "timetable",
       "kind": "timetable",
-      "title": {
-        "zh-CN": "学期课表",
-        "en": "Timetable",
-        "zh-TW": "學期課表",
-        "zh-HK": "學期課表",
-        "ja": "時間割"
-      },
-      "action": {
-        "zh-CN": "同步课表",
-        "en": "Sync timetable",
-        "zh-TW": "同步課表",
-        "zh-HK": "同步課表",
-        "ja": "時間割を同期"
-      },
+      "title": "学期课表",
+      "action": "同步课表",
       "request": {
         "method": "POST",
         "url": "trim(baseUrl) + '/courseTableForStd!courseTable.action'",
@@ -143,7 +104,8 @@
         "note": "''",
         "day": "int(pick(row, ['day']))",
         "weeks": "row['weeks']"
-      }
+      },
+      "mergeAdjacent": true
     }
   ]
 }

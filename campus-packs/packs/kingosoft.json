@@ -1,66 +1,40 @@
 {
   "protocol_version": 2,
   "id": "kingosoft",
-  "name": {
-    "zh-CN": "青果 / 喜鹊儿",
-    "en": "Kingosoft / Xiqueer",
-    "zh-TW": "青果 / 喜鵲兒",
-    "zh-HK": "青果 / 喜鵲兒",
-    "ja": "青果 / 喜鵲児"
-  },
+  "name": "青果 / 喜鹊儿",
   "description": "青果教务（喜鹊儿 App）纯 HTTP 直连：同步课表、查询成绩与考试安排。",
   "version": "2.0.0",
   "maintainer": "NexioSchedule",
   "category": "tool",
   "fields": [
     {
-      "key": "baseUrl",
-      "kind": "url",
-      "required": true,
-      "label": {
-        "zh-CN": "教务系统地址",
-        "en": "Campus portal URL",
-        "zh-TW": "教務系統位址",
-        "zh-HK": "教務系統位址",
-        "ja": "教務システムのURL"
-      }
-    },
-    {
       "key": "key",
       "kind": "secret",
       "required": true,
-      "label": {
-        "zh-CN": "加密密钥",
-        "en": "Encryption key",
-        "zh-TW": "加密金鑰",
-        "zh-HK": "加密金鑰",
-        "ja": "暗号化キー"
-      }
+      "label": "加密密钥",
+      "group": "账号配置"
     },
     {
       "key": "userId",
       "kind": "text",
       "required": true,
-      "label": {
-        "zh-CN": "学号",
-        "en": "Student ID",
-        "zh-TW": "學號",
-        "zh-HK": "學號",
-        "ja": "学籍番号"
-      }
+      "label": "学号",
+      "group": "账号配置"
     },
     {
       "key": "userType",
       "kind": "text",
       "required": true,
       "default": "STU",
-      "label": {
-        "zh-CN": "用户类型",
-        "en": "User type",
-        "zh-TW": "使用者類型",
-        "zh-HK": "使用者類型",
-        "ja": "ユーザー種別"
-      }
+      "label": "用户类型",
+      "group": "账号配置"
+    },
+    {
+      "key": "baseUrl",
+      "kind": "url",
+      "required": true,
+      "label": "教务系统地址",
+      "group": "教务设置"
     }
   ],
   "defs": {
@@ -71,20 +45,8 @@
     {
       "id": "timetable",
       "kind": "timetable",
-      "title": {
-        "zh-CN": "学期课表",
-        "en": "Timetable",
-        "zh-TW": "學期課表",
-        "zh-HK": "學期課表",
-        "ja": "学期の時間割"
-      },
-      "action": {
-        "zh-CN": "同步课表",
-        "en": "Sync timetable",
-        "zh-TW": "同步課表",
-        "zh-HK": "同步課表",
-        "ja": "時間割を同期"
-      },
+      "title": "学期课表",
+      "action": "同步课表",
       "request": {
         "method": "POST",
         "url": "rootUrl + \"/wap/mycourseschedule.action\"",
@@ -131,21 +93,9 @@
     {
       "id": "grades",
       "kind": "records",
-      "title": {
-        "zh-CN": "成绩查询",
-        "en": "Grades",
-        "zh-TW": "成績查詢",
-        "zh-HK": "成績查詢",
-        "ja": "成績照会"
-      },
+      "title": "成绩查询",
       "rowTitle": "pick(row, [\"kcmc\", \"kctm\", \"title\", \"name\"])",
-      "action": {
-        "zh-CN": "查询成绩",
-        "en": "Load grades",
-        "zh-TW": "查詢成績",
-        "zh-HK": "查詢成績",
-        "ja": "成績を取得"
-      },
+      "action": "查询成绩",
       "request": {
         "method": "POST",
         "url": "rootUrl + \"/wap/mygrade.action\"",
@@ -168,46 +118,22 @@
       "rows": "largestRows(body)",
       "columns": [
         {
-          "label": {
-            "zh-CN": "成绩",
-            "en": "Score",
-            "zh-TW": "成績",
-            "zh-HK": "成績",
-            "ja": "成績"
-          },
+          "label": "成绩",
           "expr": "pick(row, [\"cj\", \"score\", \"grade\"])",
           "key": "score"
         },
         {
-          "label": {
-            "zh-CN": "学分",
-            "en": "Credits",
-            "zh-TW": "學分",
-            "zh-HK": "學分",
-            "ja": "単位"
-          },
+          "label": "学分",
           "expr": "pick(row, [\"xf\", \"credit\"])",
           "key": "credits"
         },
         {
-          "label": {
-            "zh-CN": "绩点",
-            "en": "GPA",
-            "zh-TW": "績點",
-            "zh-HK": "績點",
-            "ja": "GP"
-          },
+          "label": "绩点",
           "expr": "pick(row, [\"jd\", \"gpa\"])",
           "key": "gpa"
         },
         {
-          "label": {
-            "zh-CN": "性质",
-            "en": "Type",
-            "zh-TW": "性質",
-            "zh-HK": "性質",
-            "ja": "区分"
-          },
+          "label": "性质",
           "expr": "pick(row, [\"ksxz\", \"kcxz\"])",
           "key": "type"
         }
@@ -216,21 +142,9 @@
     {
       "id": "exams",
       "kind": "records",
-      "title": {
-        "zh-CN": "考试安排",
-        "en": "Exams",
-        "zh-TW": "考試安排",
-        "zh-HK": "考試安排",
-        "ja": "試験日程"
-      },
+      "title": "考试安排",
       "rowTitle": "pick(row, [\"kcmc\", \"kctm\", \"title\", \"name\"])",
-      "action": {
-        "zh-CN": "查询考试",
-        "en": "Load exams",
-        "zh-TW": "查詢考試",
-        "zh-HK": "查詢考試",
-        "ja": "試験を取得"
-      },
+      "action": "查询考试",
       "request": {
         "method": "POST",
         "url": "rootUrl + \"/wap/myexamschedule.action\"",
@@ -253,46 +167,22 @@
       "rows": "largestRows(body)",
       "columns": [
         {
-          "label": {
-            "zh-CN": "时间",
-            "en": "Time",
-            "zh-TW": "時間",
-            "zh-HK": "時間",
-            "ja": "日時"
-          },
+          "label": "时间",
           "expr": "pick(row, [\"kssj\", \"ksrq\", \"time\", \"date\"])",
           "key": "time"
         },
         {
-          "label": {
-            "zh-CN": "地点",
-            "en": "Room",
-            "zh-TW": "地點",
-            "zh-HK": "地點",
-            "ja": "会場"
-          },
+          "label": "地点",
           "expr": "pick(row, [\"ksdd\", \"kscd\", \"place\", \"room\"])",
           "key": "location"
         },
         {
-          "label": {
-            "zh-CN": "座位",
-            "en": "Seat",
-            "zh-TW": "座位",
-            "zh-HK": "座位",
-            "ja": "座席"
-          },
+          "label": "座位",
           "expr": "pick(row, [\"zwh\", \"seat\"])",
           "key": "seat"
         },
         {
-          "label": {
-            "zh-CN": "备注",
-            "en": "Note",
-            "zh-TW": "備註",
-            "zh-HK": "備註",
-            "ja": "備考"
-          },
+          "label": "备注",
           "expr": "pick(row, [\"bz\", \"remark\"])",
           "key": "note"
         }

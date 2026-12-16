@@ -1,0 +1,302 @@
+{
+  "protocol_version": 2,
+  "id": "kingosoft",
+  "name": {
+    "zh-CN": "青果 / 喜鹊儿",
+    "en": "Kingosoft / Xiqueer",
+    "zh-TW": "青果 / 喜鵲兒",
+    "zh-HK": "青果 / 喜鵲兒",
+    "ja": "青果 / 喜鵲児"
+  },
+  "description": "青果教务（喜鹊儿 App）纯 HTTP 直连：同步课表、查询成绩与考试安排。",
+  "version": "2.0.0",
+  "maintainer": "NexioSchedule",
+  "category": "tool",
+  "fields": [
+    {
+      "key": "baseUrl",
+      "kind": "url",
+      "required": true,
+      "label": {
+        "zh-CN": "教务系统地址",
+        "en": "Campus portal URL",
+        "zh-TW": "教務系統位址",
+        "zh-HK": "教務系統位址",
+        "ja": "教務システムのURL"
+      }
+    },
+    {
+      "key": "key",
+      "kind": "secret",
+      "required": true,
+      "label": {
+        "zh-CN": "加密密钥",
+        "en": "Encryption key",
+        "zh-TW": "加密金鑰",
+        "zh-HK": "加密金鑰",
+        "ja": "暗号化キー"
+      }
+    },
+    {
+      "key": "userId",
+      "kind": "text",
+      "required": true,
+      "label": {
+        "zh-CN": "学号",
+        "en": "Student ID",
+        "zh-TW": "學號",
+        "zh-HK": "學號",
+        "ja": "学籍番号"
+      }
+    },
+    {
+      "key": "userType",
+      "kind": "text",
+      "required": true,
+      "default": "STU",
+      "label": {
+        "zh-CN": "用户类型",
+        "en": "User type",
+        "zh-TW": "使用者類型",
+        "zh-HK": "使用者類型",
+        "ja": "ユーザー種別"
+      }
+    }
+  ],
+  "defs": {
+    "encodeParam": "fn(plain, key) { let shift = int(((len(plain) + 2) / 3 * 6) % len(key)); let digits = join(map(range(len(plain)), fn(i) { padStart(str((charCodeAt(plain, i) + charCodeAt(key, i % len(key)) + shift) % 1000), 3, \"0\") }), \"\"); join(map(chunk(digits, 9), fn(piece) { takeLast(padStart(base36(piece), 6, \"0\"), 6) }), \"\") }",
+    "encodeParam2": "fn(plain) { let h = md5(plain); let filtered = join(map(range(len(h)), fn(i) { ((i == 2 || i == 9 || i == 16 || i == 24) ? \"\" : charAt(h, i)) }), \"\"); md5(filtered) }"
+  },
+  "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": {
+        "zh-CN": "学期课表",
+        "en": "Timetable",
+        "zh-TW": "學期課表",
+        "zh-HK": "學期課表",
+        "ja": "学期の時間割"
+      },
+      "action": {
+        "zh-CN": "同步课表",
+        "en": "Sync timetable",
+        "zh-TW": "同步課表",
+        "zh-HK": "同步課表",
+        "ja": "時間割を同期"
+      },
+      "request": {
+        "method": "POST",
+        "url": "rootUrl + \"/wap/mycourseschedule.action\"",
+        "contentType": "application/x-www-form-urlencoded",
+        "vars": [
+          [
+            "rootUrl",
+            "let b = trim(baseUrl); let last = charAt(b, len(b) - 1); last == \"/\" ? substring(b, 0, len(b) - 1) : b"
+          ],
+          [
+            "plain",
+            "\"userid=\" + trim(userId) + \"&usertype=\" + trim(userType) + (week != null ? \"&week=\" + str(week) : \"\")"
+          ]
+        ],
+        "body": {
+          "param": "encodeParam(plain, trim(key))",
+          "param2": "encodeParam2(plain)"
+        }
+      },
+      "probe": true,
+      "totalWeeks": "int(body[\"maxzc\"])",
+      "weekNumber": "int(body[\"zc\"])",
+      "term": "str(body[\"xn\"]) + \"-\" + str(body[\"xq\"])",
+      "maxSections": "int(body[\"maxjc\"])",
+      "days": [
+        "week1",
+        "week2",
+        "week3",
+        "week4",
+        "week5",
+        "week6",
+        "week7"
+      ],
+      "row": {
+        "name": "trim(str(row[\"kcmc\"]))",
+        "code": "trim(str(row[\"kcdm\"]))",
+        "group": "trim(str(row[\"skbj\"]))",
+        "teacher": "trim(str(row[\"rkjs\"]))",
+        "room": "let room = trim(str(row[\"skdd\"])); room != \"\" ? room : trim(str(row[\"xq\"]))",
+        "sections": "sections(str(row[\"jcdm\"]), str(row[\"jcxx\"]))",
+        "note": "let bz = trim(str(row[\"bz\"])); bz != \"\" ? bz : str(row[\"txxx\"])"
+      }
+    },
+    {
+      "id": "grades",
+      "kind": "records",
+      "title": {
+        "zh-CN": "成绩查询",
+        "en": "Grades",
+        "zh-TW": "成績查詢",
+        "zh-HK": "成績查詢",
+        "ja": "成績照会"
+      },
+      "rowTitle": "pick(row, [\"kcmc\", \"kctm\", \"title\", \"name\"])",
+      "action": {
+        "zh-CN": "查询成绩",
+        "en": "Load grades",
+        "zh-TW": "查詢成績",
+        "zh-HK": "查詢成績",
+        "ja": "成績を取得"
+      },
+      "request": {
+        "method": "POST",
+        "url": "rootUrl + \"/wap/mygrade.action\"",
+        "contentType": "application/x-www-form-urlencoded",
+        "vars": [
+          [
+            "rootUrl",
+            "let b = trim(baseUrl); let last = charAt(b, len(b) - 1); last == \"/\" ? substring(b, 0, len(b) - 1) : b"
+          ],
+          [
+            "plain",
+            "\"userid=\" + trim(userId) + \"&usertype=\" + trim(userType)"
+          ]
+        ],
+        "body": {
+          "param": "encodeParam(plain, trim(key))",
+          "param2": "encodeParam2(plain)"
+        }
+      },
+      "rows": "largestRows(body)",
+      "columns": [
+        {
+          "label": {
+            "zh-CN": "成绩",
+            "en": "Score",
+            "zh-TW": "成績",
+            "zh-HK": "成績",
+            "ja": "成績"
+          },
+          "expr": "pick(row, [\"cj\", \"score\", \"grade\"])",
+          "key": "score"
+        },
+        {
+          "label": {
+            "zh-CN": "学分",
+            "en": "Credits",
+            "zh-TW": "學分",
+            "zh-HK": "學分",
+            "ja": "単位"
+          },
+          "expr": "pick(row, [\"xf\", \"credit\"])",
+          "key": "credits"
+        },
+        {
+          "label": {
+            "zh-CN": "绩点",
+            "en": "GPA",
+            "zh-TW": "績點",
+            "zh-HK": "績點",
+            "ja": "GP"
+          },
+          "expr": "pick(row, [\"jd\", \"gpa\"])",
+          "key": "gpa"
+        },
+        {
+          "label": {
+            "zh-CN": "性质",
+            "en": "Type",
+            "zh-TW": "性質",
+            "zh-HK": "性質",
+            "ja": "区分"
+          },
+          "expr": "pick(row, [\"ksxz\", \"kcxz\"])",
+          "key": "type"
+        }
+      ]
+    },
+    {
+      "id": "exams",
+      "kind": "records",
+      "title": {
+        "zh-CN": "考试安排",
+        "en": "Exams",
+        "zh-TW": "考試安排",
+        "zh-HK": "考試安排",
+        "ja": "試験日程"
+      },
+      "rowTitle": "pick(row, [\"kcmc\", \"kctm\", \"title\", \"name\"])",
+      "action": {
+        "zh-CN": "查询考试",
+        "en": "Load exams",
+        "zh-TW": "查詢考試",
+        "zh-HK": "查詢考試",
+        "ja": "試験を取得"
+      },
+      "request": {
+        "method": "POST",
+        "url": "rootUrl + \"/wap/myexamschedule.action\"",
+        "contentType": "application/x-www-form-urlencoded",
+        "vars": [
+          [
+            "rootUrl",
+            "let b = trim(baseUrl); let last = charAt(b, len(b) - 1); last == \"/\" ? substring(b, 0, len(b) - 1) : b"
+          ],
+          [
+            "plain",
+            "\"userid=\" + trim(userId) + \"&usertype=\" + trim(userType)"
+          ]
+        ],
+        "body": {
+          "param": "encodeParam(plain, trim(key))",
+          "param2": "encodeParam2(plain)"
+        }
+      },
+      "rows": "largestRows(body)",
+      "columns": [
+        {
+          "label": {
+            "zh-CN": "时间",
+            "en": "Time",
+            "zh-TW": "時間",
+            "zh-HK": "時間",
+            "ja": "日時"
+          },
+          "expr": "pick(row, [\"kssj\", \"ksrq\", \"time\", \"date\"])",
+          "key": "time"
+        },
+        {
+          "label": {
+            "zh-CN": "地点",
+            "en": "Room",
+            "zh-TW": "地點",
+            "zh-HK": "地點",
+            "ja": "会場"
+          },
+          "expr": "pick(row, [\"ksdd\", \"kscd\", \"place\", \"room\"])",
+          "key": "location"
+        },
+        {
+          "label": {
+            "zh-CN": "座位",
+            "en": "Seat",
+            "zh-TW": "座位",
+            "zh-HK": "座位",
+            "ja": "座席"
+          },
+          "expr": "pick(row, [\"zwh\", \"seat\"])",
+          "key": "seat"
+        },
+        {
+          "label": {
+            "zh-CN": "备注",
+            "en": "Note",
+            "zh-TW": "備註",
+            "zh-HK": "備註",
+            "ja": "備考"
+          },
+          "expr": "pick(row, [\"bz\", \"remark\"])",
+          "key": "note"
+        }
+      ]
+    }
+  ]
+}

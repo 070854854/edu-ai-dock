@@ -1,0 +1,139 @@
+{
+  "protocol_version": 2,
+  "id": "jsxsd",
+  "name": {
+    "zh-CN": "旧强智教务（jsxsd）",
+    "en": "Legacy Qiangzhi (jsxsd)",
+    "zh-TW": "舊強智教務（jsxsd）",
+    "zh-HK": "舊強智教務（jsxsd）",
+    "ja": "旧強智教務（jsxsd）"
+  },
+  "description": {
+    "zh-CN": "旧版强智教务（/jsxsd）纯 HTTP 直连：粘贴网页登录后的 Cookie 后，从课表页 HTML 解析学期课表。",
+    "en": "Legacy Qiangzhi (/jsxsd) over plain HTTP: paste the browser session cookie to parse the term timetable from the HTML page.",
+    "zh-TW": "舊版強智教務（/jsxsd）純 HTTP 直連：貼上網頁登入後的 Cookie 後，從課表頁 HTML 解析學期課表。",
+    "zh-HK": "舊版強智教務（/jsxsd）純 HTTP 直連：貼上網頁登入後的 Cookie 後，從課表頁 HTML 解析學期課表。",
+    "ja": "旧版強智教務（/jsxsd）を HTTP で直接取得：ブラウザの Cookie を貼り付けて時間割ページの HTML から解析します。"
+  },
+  "version": "1.0.0",
+  "maintainer": "NexioSchedule",
+  "category": "tool",
+  "fields": [
+    {
+      "key": "baseUrl",
+      "label": {
+        "zh-CN": "教务地址（含 /jsxsd）",
+        "en": "Base URL (incl. /jsxsd)",
+        "zh-TW": "教務網址（含 /jsxsd）",
+        "zh-HK": "教務網址（含 /jsxsd）",
+        "ja": "教務 URL（/jsxsd を含む）"
+      },
+      "kind": "url",
+      "required": true,
+      "default": ""
+    },
+    {
+      "key": "cookie",
+      "label": {
+        "zh-CN": "Cookie（登录后从浏览器复制）",
+        "en": "Cookie (copy from browser after login)",
+        "zh-TW": "Cookie（登入後從瀏覽器複製）",
+        "zh-HK": "Cookie（登入後從瀏覽器複製）",
+        "ja": "Cookie（ログイン後のブラウザからコピー）"
+      },
+      "kind": "secret",
+      "required": true,
+      "default": ""
+    },
+    {
+      "key": "xnxqid",
+      "label": {
+        "zh-CN": "学期（如 2025-2026-1，留空自动）",
+        "en": "Term (e.g. 2025-2026-1, auto if blank)",
+        "zh-TW": "學期（如 2025-2026-1，留空自動）",
+        "zh-HK": "學期（如 2025-2026-1，留空自動）",
+        "ja": "学期（例 2025-2026-1、空欄で自動）"
+      },
+      "kind": "text",
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "weeks",
+      "label": {
+        "zh-CN": "总周数",
+        "en": "Total weeks",
+        "zh-TW": "總週數",
+        "zh-HK": "總週數",
+        "ja": "総週数"
+      },
+      "kind": "text",
+      "required": false,
+      "default": "20"
+    }
+  ],
+  "defs": {
+    "termId": "let y = substring(today(), 0, 4); let yi = int(y); let m = int(substring(today(), 5, 7)); let base = m >= 8 ? y : str(yi - 1); let term = (m >= 8 || m == 1) ? '1' : '2'; len(trim(str(xnxqid))) > 0 ? trim(str(xnxqid)) : base + '-' + str(int(base) + 1) + '-' + term"
+  },
+  "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": {
+        "zh-CN": "学期课表",
+        "en": "Timetable",
+        "zh-TW": "學期課表",
+        "zh-HK": "學期課表",
+        "ja": "時間割"
+      },
+      "action": {
+        "zh-CN": "同步学期课表",
+        "en": "Sync timetable",
+        "zh-TW": "同步學期課表",
+        "zh-HK": "同步學期課表",
+        "ja": "時間割を同期"
+      },
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/xskb/xskb_list.do'",
+        "headers": {
+          "Cookie": "trim(cookie)",
+          "X-Requested-With": "'XMLHttpRequest'",
+          "Referer": "trim(baseUrl) + '/framework/xsMainV_new.htmlx'"
+        },
+        "body": [
+          [
+            "zc",
+            "'0'"
+          ],
+          [
+            "xnxq01id",
+            "termId"
+          ],
+          [
+            "sfFD",
+            "'1'"
+          ]
+        ],
+        "raw": true
+      },
+      "once": true,
+      "probe": false,
+      "totalWeeks": "int(weeks)",
+      "term": "termId",
+      "maxSections": "14",
+      "rows": "let trs = regexAll(body, '(?is)<tr[^>]*>(.*?)</tr>');\nflatMap(trs, fn(tr) {\n  let tds = regexAll(tr, '(?is)<td[^>]*>(.*?)</td>');\n  flatMap(tds, fn(td, ci) {\n    flatMap(regexAll(td, '(?is)<div[^>]*class=\"[^\"]*kbcontent[^\"]*\"[^>]*>(.*?)</div>'), fn(block) {\n      let name = stripTags(regexFirst(block, '(?is)^(.*?)<br'));\n      let weeksText = stripTags(regexFirst(block, '(?is)title=\"(?:周次|时间)\"[^>]*>(.*?)</font>'));\n      let secText = regexFirst(block, '(?is)title=\"节次\"[^>]*>(.*?)</font>');\n      let ds = regexAll(secText, '(\\\\d{2})');\n      let spans = len(ds) >= 2 ? [int(ds[0]), int(ds[1])] : sections('', regexFirst(stripTags(secText), '([0-9]+\\\\s*[-—,]\\\\s*[0-9]+)'));\n      let teacher = stripTags(regexFirst(block, '(?is)title=\"(?:老师|教师)\"[^>]*>(.*?)</font>'));\n      let room = stripTags(regexFirst(block, '(?is)title=\"(?:教室|地点|上课地点)\"[^>]*>(.*?)</font>'));\n      len(name) > 0 && len(spans) == 2 && ci < 7 ? [{\n        name: name, teacher: teacher, room: room, day: ci + 1,\n        startSection: spans[0], endSection: spans[1], weeks: weekRanges(weeksText)\n      }] : []\n    })\n  })\n})",
+      "row": {
+        "name": "pick(row, ['name'])",
+        "code": "''",
+        "group": "''",
+        "teacher": "pick(row, ['teacher'])",
+        "room": "pick(row, ['room'])",
+        "sections": "[int(pick(row, ['startSection'])), int(pick(row, ['endSection']))]",
+        "note": "''",
+        "day": "int(pick(row, ['day']))",
+        "weeks": "row['weeks']"
+      }
+    }
+  ]
+}

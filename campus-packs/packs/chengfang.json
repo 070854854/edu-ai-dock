@@ -1,0 +1,387 @@
+{
+  "protocol_version": 2,
+  "id": "chengfang",
+  "name": {
+    "zh-CN": "乘方教务",
+    "en": "Chengfang Academic",
+    "zh-TW": "乘方教務",
+    "zh-HK": "乘方教務",
+    "ja": "乗方教務"
+  },
+  "description": {
+    "zh-CN": "乘方教务（/new/student）纯 HTTP 直连：填写网页登录后的 Cookie 后同步学期课表、查询成绩与考试安排。",
+    "en": "Chengfang Academic (/new/student) over plain HTTP: paste the browser session cookie to sync the term timetable and load grades and exams.",
+    "zh-TW": "乘方教務（/new/student）純 HTTP 直連：填寫網頁登入後的 Cookie 後同步學期課表、查詢成績與考試安排。",
+    "zh-HK": "乘方教務（/new/student）純 HTTP 直連：填寫網頁登入後的 Cookie 後同步學期課表、查詢成績與考試安排。",
+    "ja": "乗方教務（/new/student）を HTTP で直接取得：ブラウザの Cookie を貼り付けて時間割・成績・試験を取得します。"
+  },
+  "version": "1.0.0",
+  "maintainer": "NexioSchedule",
+  "category": "tool",
+  "fields": [
+    {
+      "key": "baseUrl",
+      "label": {
+        "zh-CN": "教务地址（不含 /new）",
+        "en": "Base URL (without /new)",
+        "zh-TW": "教務網址（不含 /new）",
+        "zh-HK": "教務網址（不含 /new）",
+        "ja": "教務 URL（/new なし）"
+      },
+      "kind": "url",
+      "required": true,
+      "default": ""
+    },
+    {
+      "key": "cookie",
+      "label": {
+        "zh-CN": "Cookie（登录后从浏览器复制）",
+        "en": "Cookie (copy from browser after login)",
+        "zh-TW": "Cookie（登入後從瀏覽器複製）",
+        "zh-HK": "Cookie（登入後從瀏覽器複製）",
+        "ja": "Cookie（ログイン後のブラウザからコピー）"
+      },
+      "kind": "secret",
+      "required": true,
+      "default": ""
+    },
+    {
+      "key": "xnxqdm",
+      "label": {
+        "zh-CN": "学期代码 xnxqdm（留空自动读取当前学期）",
+        "en": "Term code xnxqdm (auto if blank)",
+        "zh-TW": "學期代碼 xnxqdm（留空自動讀取當前學期）",
+        "zh-HK": "學期代碼 xnxqdm（留空自動讀取當前學期）",
+        "ja": "学期コード xnxqdm（空欄で自動）"
+      },
+      "kind": "text",
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "weeks",
+      "label": {
+        "zh-CN": "总周数",
+        "en": "Total weeks",
+        "zh-TW": "總週數",
+        "zh-HK": "總週數",
+        "ja": "総週数"
+      },
+      "kind": "text",
+      "required": false,
+      "default": "20"
+    }
+  ],
+  "defs": {
+    "termId": "len(trim(str(xnxqdm))) > 0 ? trim(str(xnxqdm)) : str(pageTerm)"
+  },
+  "prepare": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "trim(baseUrl) + '/new/student/xsgrkb/week.page'",
+        "headers": {
+          "Cookie": "trim(cookie)",
+          "X-Requested-With": "'XMLHttpRequest'",
+          "Accept": "'application/json, text/javascript, */*; q=0.01'"
+        },
+        "raw": true
+      },
+      "check": "contains(body, 'xnxqdm')",
+      "error": "教务会话已失效：请重新登录后复制 Cookie",
+      "outputs": [
+        [
+          "pageTerm",
+          "let a = regexFirst(body, '(?is)<option[^>]*value=\"([^\"]+)\"[^>]*selected'); len(a) > 0 ? a : regexFirst(body, '(?is)<option[^>]*selected[^>]*value=\"([^\"]+)\"')"
+        ]
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": {
+        "zh-CN": "学期课表",
+        "en": "Timetable",
+        "zh-TW": "學期課表",
+        "zh-HK": "學期課表",
+        "ja": "時間割"
+      },
+      "action": {
+        "zh-CN": "同步学期课表",
+        "en": "Sync timetable",
+        "zh-TW": "同步學期課表",
+        "zh-HK": "同步學期課表",
+        "ja": "時間割を同期"
+      },
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/new/student/xsgrkb/getCalendarWeekDatas'",
+        "headers": {
+          "Cookie": "trim(cookie)",
+          "X-Requested-With": "'XMLHttpRequest'",
+          "Accept": "'application/json, text/javascript, */*; q=0.01'",
+          "Referer": "trim(baseUrl) + '/new/student/xsgrkb/week.page'"
+        },
+        "body": [
+          [
+            "xnxqdm",
+            "termId"
+          ],
+          [
+            "zc",
+            "''"
+          ],
+          [
+            "szxqdm",
+            "''"
+          ],
+          [
+            "yxdm",
+            "''"
+          ]
+        ]
+      },
+      "once": true,
+      "probe": false,
+      "totalWeeks": "int(weeks)",
+      "term": "termId",
+      "maxSections": "14",
+      "rows": "largestRows(body)",
+      "row": {
+        "name": "pick(row, ['kcmc'])",
+        "code": "pick(row, ['kcrwdm', 'kcbh'])",
+        "group": "pick(row, ['jxbdm'])",
+        "teacher": "pick(row, ['teaxms', 'teaxm'])",
+        "room": "pick(row, ['jxcdmc', 'jxcdmc2'])",
+        "sections": "sections('', str(pick(row, ['ps'])) + '-' + str(pick(row, ['pe'])))",
+        "note": "''",
+        "day": "int(pick(row, ['xq']))",
+        "weeks": "weekRanges(pick(row, ['zc']))"
+      }
+    },
+    {
+      "id": "grades",
+      "kind": "records",
+      "title": {
+        "zh-CN": "成绩查询",
+        "en": "Grades",
+        "zh-TW": "成績查詢",
+        "zh-HK": "成績查詢",
+        "ja": "成績照会"
+      },
+      "action": {
+        "zh-CN": "查询成绩",
+        "en": "Load grades",
+        "zh-TW": "查詢成績",
+        "zh-HK": "查詢成績",
+        "ja": "成績を取得"
+      },
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/new/student/xskccj/kccjDatas'",
+        "headers": {
+          "Cookie": "trim(cookie)",
+          "X-Requested-With": "'XMLHttpRequest'",
+          "Accept": "'application/json, text/javascript, */*; q=0.01'",
+          "Referer": "trim(baseUrl) + '/new/student/xskccj/kccj.page'"
+        },
+        "body": [
+          [
+            "xnxqdm",
+            "termId"
+          ],
+          [
+            "source",
+            "'kccjlist'"
+          ],
+          [
+            "sort",
+            "'xnxqdm,kcmc'"
+          ],
+          [
+            "order",
+            "'asc'"
+          ],
+          [
+            "page",
+            "'1'"
+          ],
+          [
+            "rows",
+            "'200'"
+          ]
+        ]
+      },
+      "rows": "largestRows(body)",
+      "rowTitle": "pick(row, ['kcmc'])",
+      "columns": [
+        {
+          "label": {
+            "zh-CN": "成绩",
+            "en": "Score",
+            "zh-TW": "成績",
+            "zh-HK": "成績",
+            "ja": "評点"
+          },
+          "expr": "pick(row, ['zcj'])",
+          "key": "score"
+        },
+        {
+          "label": {
+            "zh-CN": "绩点",
+            "en": "GPA",
+            "zh-TW": "績點",
+            "zh-HK": "績點",
+            "ja": "GPA"
+          },
+          "expr": "pick(row, ['cjjd'])",
+          "key": "gpa"
+        },
+        {
+          "label": {
+            "zh-CN": "学分",
+            "en": "Credits",
+            "zh-TW": "學分",
+            "zh-HK": "學分",
+            "ja": "単位"
+          },
+          "expr": "pick(row, ['xf'])",
+          "key": "credits"
+        },
+        {
+          "label": {
+            "zh-CN": "学期",
+            "en": "Term",
+            "zh-TW": "學期",
+            "zh-HK": "學期",
+            "ja": "学期"
+          },
+          "expr": "pick(row, ['xnxqdm'])",
+          "key": "term"
+        },
+        {
+          "label": {
+            "zh-CN": "考试性质",
+            "en": "Exam type",
+            "zh-TW": "考試性質",
+            "zh-HK": "考試性質",
+            "ja": "履修区分"
+          },
+          "expr": "pick(row, ['ksxzmc'])",
+          "key": "examType"
+        },
+        {
+          "label": {
+            "zh-CN": "开课部门",
+            "en": "Department",
+            "zh-TW": "開課部門",
+            "zh-HK": "開課部門",
+            "ja": "開講部署"
+          },
+          "expr": "pick(row, ['kkbmmc'])",
+          "key": "department"
+        }
+      ]
+    },
+    {
+      "id": "exams",
+      "kind": "records",
+      "title": {
+        "zh-CN": "考试安排",
+        "en": "Exams",
+        "zh-TW": "考試安排",
+        "zh-HK": "考試安排",
+        "ja": "試験日程"
+      },
+      "action": {
+        "zh-CN": "查询考试安排",
+        "en": "Load exams",
+        "zh-TW": "查詢考試安排",
+        "zh-HK": "查詢考試安排",
+        "ja": "試験日程を取得"
+      },
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/new/student/xsksrw/paginateXsksrw'",
+        "headers": {
+          "Cookie": "trim(cookie)",
+          "X-Requested-With": "'XMLHttpRequest'",
+          "Accept": "'application/json, text/javascript, */*; q=0.01'",
+          "Referer": "trim(baseUrl) + '/new/student/xsksrw/'"
+        },
+        "body": [
+          [
+            "xnxqdm",
+            "termId"
+          ],
+          [
+            "ksaplxdm",
+            "''"
+          ],
+          [
+            "kslbdm",
+            "''"
+          ],
+          [
+            "page",
+            "'1'"
+          ],
+          [
+            "rows",
+            "'200'"
+          ]
+        ]
+      },
+      "rows": "largestRows(body)",
+      "rowTitle": "pick(row, ['kcmc'])",
+      "columns": [
+        {
+          "label": {
+            "zh-CN": "考试类型",
+            "en": "Type",
+            "zh-TW": "考試類型",
+            "zh-HK": "考試類型",
+            "ja": "種別"
+          },
+          "expr": "pick(row, ['kslbmc'])",
+          "key": "examName"
+        },
+        {
+          "label": {
+            "zh-CN": "时间",
+            "en": "Time",
+            "zh-TW": "時間",
+            "zh-HK": "時間",
+            "ja": "日時"
+          },
+          "expr": "trim(str(pick(row, ['ksrq'])) + ' ' + str(pick(row, ['kssj'])))",
+          "key": "time"
+        },
+        {
+          "label": {
+            "zh-CN": "地点",
+            "en": "Location",
+            "zh-TW": "地點",
+            "zh-HK": "地點",
+            "ja": "場所"
+          },
+          "expr": "trim(str(pick(row, ['xqmc'])) + ' ' + str(pick(row, ['kscdmc'])))",
+          "key": "location"
+        },
+        {
+          "label": {
+            "zh-CN": "座位号",
+            "en": "Seat",
+            "zh-TW": "座位號",
+            "zh-HK": "座位號",
+            "ja": "座席番号"
+          },
+          "expr": "pick(row, ['zwh'])",
+          "key": "seat"
+        }
+      ]
+    }
+  ]
+}

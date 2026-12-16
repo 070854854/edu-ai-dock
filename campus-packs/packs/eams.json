@@ -1,0 +1,149 @@
+{
+  "protocol_version": 2,
+  "id": "eams",
+  "name": {
+    "zh-CN": "树维教务（EAMS）",
+    "en": "TreeWay EAMS",
+    "zh-TW": "樹維教務（EAMS）",
+    "zh-HK": "樹維教務（EAMS）",
+    "ja": "樹維教務（EAMS）"
+  },
+  "version": "1.0.0",
+  "maintainer": "NexioSchedule",
+  "category": "tool",
+  "description": {
+    "zh-CN": "树维 / 金智 EAMS 教务（courseTableForStd.action）纯 HTTP 直连：填写网页登录后的 Cookie 后，解析课表页内嵌课表脚本并展开整学期课表。",
+    "en": "TreeWay EAMS over plain HTTP: paste the browser session cookie to parse the embedded timetable script for the whole term.",
+    "zh-TW": "樹維 / 金智 EAMS 教務（courseTableForStd.action）純 HTTP 直連：填寫網頁登入後的 Cookie 後，解析課表頁內嵌課表腳本並展開整學期課表。",
+    "zh-HK": "樹維 / 金智 EAMS 教務（courseTableForStd.action）純 HTTP 直連：填寫網頁登入後的 Cookie 後，解析課表頁內嵌課表腳本並展開整學期課表。",
+    "ja": "樹維 / 金智 EAMS 教務（courseTableForStd.action）を純粋な HTTP で直接接続：ブラウザログイン後の Cookie を入力すると、時間割ページに埋め込まれたスクリプトを解析して学期全体の時間割を展開します。"
+  },
+  "fields": [
+    {
+      "key": "baseUrl",
+      "kind": "url",
+      "required": true,
+      "label": {
+        "zh-CN": "教务地址（如 https://jw.example.edu.cn）",
+        "en": "Base URL",
+        "zh-TW": "教務地址（如 https://jw.example.edu.cn）",
+        "zh-HK": "教務地址（如 https://jw.example.edu.cn）",
+        "ja": "教務URL（例：https://jw.example.edu.cn）"
+      }
+    },
+    {
+      "key": "cookie",
+      "kind": "secret",
+      "required": true,
+      "label": {
+        "zh-CN": "Cookie（登录后从浏览器复制）",
+        "en": "Cookie (copy from browser after login)",
+        "zh-TW": "Cookie（登入後從瀏覽器複製）",
+        "zh-HK": "Cookie（登入後從瀏覽器複製）",
+        "ja": "Cookie（ログイン後にブラウザからコピー）"
+      }
+    },
+    {
+      "key": "weeks",
+      "required": false,
+      "default": "25",
+      "label": {
+        "zh-CN": "总周数",
+        "en": "Total weeks",
+        "zh-TW": "總週數",
+        "zh-HK": "總週數",
+        "ja": "総週数"
+      }
+    }
+  ],
+  "prepare": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "trim(baseUrl) + '/courseTableForStd.action'",
+        "headers": {
+          "Cookie": "trim(cookie)"
+        },
+        "raw": true
+      },
+      "outputs": [
+        [
+          "semesterId",
+          "regexFirst(body, 'semesterCalendar\\([^)]*value\\s*:\\s*.?(\\d+)', 1)"
+        ],
+        [
+          "studentId",
+          "regexFirst(body, 'bg\\.form\\.addInput\\(form,\\s*.?ids.?,\\s*.?(\\d+)', 1)"
+        ]
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": {
+        "zh-CN": "学期课表",
+        "en": "Timetable",
+        "zh-TW": "學期課表",
+        "zh-HK": "學期課表",
+        "ja": "時間割"
+      },
+      "action": {
+        "zh-CN": "同步课表",
+        "en": "Sync timetable",
+        "zh-TW": "同步課表",
+        "zh-HK": "同步課表",
+        "ja": "時間割を同期"
+      },
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/courseTableForStd!courseTable.action'",
+        "headers": {
+          "Cookie": "trim(cookie)",
+          "Referer": "trim(baseUrl) + '/courseTableForStd.action'"
+        },
+        "body": [
+          [
+            "ignoreHead",
+            "'1'"
+          ],
+          [
+            "semester.id",
+            "semesterId"
+          ],
+          [
+            "setting.kind",
+            "'std'"
+          ],
+          [
+            "startWeek",
+            "''"
+          ],
+          [
+            "ids",
+            "studentId"
+          ]
+        ],
+        "raw": true
+      },
+      "once": true,
+      "probe": false,
+      "totalWeeks": "int(weeks)",
+      "term": "semesterId",
+      "maxSections": "14",
+      "rows": "let blocks = filter(split(body, 'var teachers ='), fn(b) { contains(b, 'new TaskActivity') });\nlet settings = map(regexAll(body, 'table(\\d+)\\.marshalTable\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\)', 0), fn(m) {\n  { table: regexFirst(m, 'table(\\d+)', 1), from: int(regexFirst(m, '\\.marshalTable\\(\\s*(\\d+)', 1)), end: int(regexFirst(m, ',\\s*(\\d+)\\s*\\)', 1)) }\n});\nlet unitCount = int(regexFirst(body, 'var\\s+unitCount\\s*=\\s*(\\d+)', 1));\nflatMap(blocks, fn(block) {\n  let argsPattern = 'actTeacherName\\.join\\([\\s\\S]*?\\)\\s*,\\s*\"((?:[^\"\\\\\\\\]|\\\\\\\\.)*)\"\\s*,\\s*\"((?:[^\"\\\\\\\\]|\\\\\\\\.)*)\"\\s*,\\s*\"((?:[^\"\\\\\\\\]|\\\\\\\\.)*)\"\\s*,\\s*\"((?:[^\"\\\\\\\\]|\\\\\\\\.)*)\"\\s*,\\s*\"([01]{1,54})\"';\n  let name = trim(regexAll(block, argsPattern, 2)[0]);\n  let roomId = trim(regexAll(block, argsPattern, 3)[0]);\n  let location = trim(regexAll(block, argsPattern, 4)[0]);\n  let bits = regexAll(block, argsPattern, 5)[0];\n  let teacherText = regexFirst(block, 'var\\s+actTeachers\\s*=\\s*(\\[[\\s\\S]*?\\]);', 1);\n  let teacher = join(regexAll(teacherText, '\"?name\"?\\s*:\\s*\"((?:[^\"\\\\\\\\]|\\\\\\\\.)*)\"', 1), '、');\n  let actCells = regexAll(block, 'index\\s*=\\s*(\\d+)\\s*\\*\\s*unitCount\\s*\\+\\s*(\\d+)\\s*;\\s*table(\\d+)\\.activities', 0);\n  len(name) > 0 && len(bits) > 0 ? flatMap(actCells, fn(ac) {\n    let day = int(regexFirst(ac, 'index\\s*=\\s*(\\d+)\\s*\\*', 1)) + 1;\n    let sec = int(regexFirst(ac, '\\+\\s*(\\d+)\\s*;', 1)) + 1;\n    let tid = regexFirst(ac, 'table(\\d+)\\.activities', 1);\n    let cfgs = filter(settings, fn(s) { str(s['table']) == str(tid) });\n    let cfg = len(cfgs) > 0 ? cfgs[0] : null;\n    let weeks = cfg == null ? [] : map(filter(range(1, int(cfg['end']) + 1), fn(w) { charAt(bits, int(cfg['from']) + w - 2) == '1' }), fn(w) { w });\n    day >= 1 && day <= 7 && sec >= 1 && sec <= int(unitCount) && len(weeks) > 0 ? [{\n      name: name, teacher: teacher, room: location, day: day,\n      startSection: sec, endSection: sec, weeks: weeks\n    }] : []\n  }) : []\n})",
+      "row": {
+        "name": "pick(row, ['name'])",
+        "code": "''",
+        "group": "''",
+        "teacher": "pick(row, ['teacher'])",
+        "room": "pick(row, ['room'])",
+        "sections": "[int(pick(row, ['startSection'])), int(pick(row, ['endSection']))]",
+        "note": "''",
+        "day": "int(pick(row, ['day']))",
+        "weeks": "row['weeks']"
+      }
+    }
+  ]
+}

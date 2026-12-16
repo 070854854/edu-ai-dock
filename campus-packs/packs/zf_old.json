@@ -1,0 +1,133 @@
+{
+  "protocol_version": 2,
+  "id": "zf_old",
+  "name": {
+    "zh-CN": "正方教务（旧版 asp.net）",
+    "en": "ZFSoft Legacy (ASP.NET)",
+    "zh-TW": "正方教務（舊版 ASP.NET）",
+    "zh-HK": "正方教務（舊版 ASP.NET）",
+    "ja": "正方教務（旧版 ASP.NET）"
+  },
+  "version": "1.0.0",
+  "maintainer": "NexioSchedule",
+  "category": "tool",
+  "description": {
+    "zh-CN": "旧版正方教务（xskbcx.aspx）纯 HTTP 直连：粘贴网页登录后的 Cookie 并填写学号，从课表页 HTML 表格解析学期课表（默认当前学期）。",
+    "en": "Legacy ZFSoft ASP.NET schedule page over plain HTTP: paste the browser session cookie and student ID to parse the current term timetable from the HTML table.",
+    "zh-TW": "舊版正方教務（xskbcx.aspx）純 HTTP 直連：貼上網頁登入後的 Cookie 並填寫學號，從課表頁 HTML 表格解析學期課表（預設目前學期）。",
+    "zh-HK": "舊版正方教務（xskbcx.aspx）純 HTTP 直連：貼上網頁登入後的 Cookie 並填寫學號，從課表頁 HTML 表格解析學期課表（預設目前學期）。",
+    "ja": "旧版正方教務（xskbcx.aspx）を純粋な HTTP で直接接続：ブラウザログイン後の Cookie と学籍番号を入力し、時間割ページの HTML テーブルから学期の時間割を解析します（既定は現学期）。"
+  },
+  "fields": [
+    {
+      "key": "baseUrl",
+      "kind": "url",
+      "required": true,
+      "label": {
+        "zh-CN": "教务地址（如 https://jw.example.edu.cn）",
+        "en": "Base URL",
+        "zh-TW": "教務地址（如 https://jw.example.edu.cn）",
+        "zh-HK": "教務地址（如 https://jw.example.edu.cn）",
+        "ja": "教務URL（例：https://jw.example.edu.cn）"
+      }
+    },
+    {
+      "key": "username",
+      "required": true,
+      "label": {
+        "zh-CN": "学号",
+        "en": "Student ID",
+        "zh-TW": "學號",
+        "zh-HK": "學號",
+        "ja": "学籍番号"
+      }
+    },
+    {
+      "key": "cookie",
+      "kind": "secret",
+      "required": true,
+      "label": {
+        "zh-CN": "Cookie（登录后从浏览器复制）",
+        "en": "Cookie (copy from browser after login)",
+        "zh-TW": "Cookie（登入後從瀏覽器複製）",
+        "zh-HK": "Cookie（登入後從瀏覽器複製）",
+        "ja": "Cookie（ログイン後にブラウザからコピー）"
+      }
+    },
+    {
+      "key": "weeks",
+      "required": false,
+      "default": "25",
+      "label": {
+        "zh-CN": "总周数",
+        "en": "Total weeks",
+        "zh-TW": "總週數",
+        "zh-HK": "總週數",
+        "ja": "総週数"
+      }
+    }
+  ],
+  "prepare": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "trim(baseUrl) + '/xs_main.aspx?xh=' + trim(username)",
+        "headers": {
+          "Cookie": "trim(cookie)"
+        },
+        "raw": true
+      },
+      "outputs": [
+        [
+          "xm",
+          "regexFirst(body, 'xskbcx\\.aspx\\?[^\"\\s>]*xm=([^&\"\\s>]+)', 1)"
+        ]
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": {
+        "zh-CN": "学期课表",
+        "en": "Timetable",
+        "zh-TW": "學期課表",
+        "zh-HK": "學期課表",
+        "ja": "時間割"
+      },
+      "action": {
+        "zh-CN": "同步课表",
+        "en": "Sync timetable",
+        "zh-TW": "同步課表",
+        "zh-HK": "同步課表",
+        "ja": "時間割を同期"
+      },
+      "request": {
+        "method": "GET",
+        "url": "trim(baseUrl) + '/xskbcx.aspx?xh=' + trim(username) + '&xm=' + xm + '&gnmkdm=N121603'",
+        "headers": {
+          "Cookie": "trim(cookie)"
+        },
+        "raw": true
+      },
+      "once": true,
+      "probe": false,
+      "totalWeeks": "int(weeks)",
+      "term": "'当前学期'",
+      "maxSections": "14",
+      "rows": "let cells = htmlGrid(body);\nlet dayCols = flatMap(cells, fn(c) {\n  let d = regexFirst(trim(c['text']), '^(?:星期|周)([一二三四五六日天])$', 1);\n  len(d) > 0 ? [{ row: c['row'], col: c['col'], day: indexOf('一二三四五六日', replace(d, '天', '日')) + 1 }] : []\n});\nlet headerRow = len(dayCols) > 0 ? dayCols[0]['row'] : -1;\nflatMap(cells, fn(c) {\n  let matched = filter(dayCols, fn(d) { d['row'] == headerRow && d['col'] == c['col'] });\n  let day = len(matched) > 0 ? int(matched[0]['day']) : 0;\n  let cellHtml = c['html'];\n  let kb = regexAll(cellHtml, '(?is)<div[^>]*class=\"[^\"]*kbcontent[^\"]*\"[^>]*>([\\s\\S]*?)</div>', 1);\n  let blocks = len(kb) > 0 ? kb : split(regexReplace(cellHtml, '(?i)<hr[^>]*>', '@@@'), '@@@');\n  let labels = join(map(filter(cells, fn(x) { x['row'] == c['row'] && x['col'] < c['col'] }), fn(x) { x['text'] }), ' ');\n  let leftRaw = regexFirst(labels, '([0-9]{1,2}\\s*[-—~,，]\\s*[0-9]{1,2})', 1);\n  let leftSpans = len(leftRaw) > 0 ? sections('', replace(leftRaw, '—', '-')) : (contains(labels, '一二') ? [1, 2] : contains(labels, '三四') ? [3, 4] : contains(labels, '五六') ? [5, 6] : contains(labels, '七八') ? [7, 8] : contains(labels, '九十') ? [9, 10] : sections('', ''));\n  day > 0 && c['row'] > headerRow && len(trim(c['text'])) > 0 ? flatMap(blocks, fn(block) {\n    let withBr = regexReplace(block, '(?i)<br\\s*/?>', '\\n');\n    let lines = filter(map(split(withBr, '\\n'), fn(l) { trim(stripTags(l)) }), fn(l) { len(l) > 0 });\n    let plain = join(lines, '\\n');\n    let name = len(lines) > 0 ? lines[0] : '';\n    let timeLine = regexFirst(plain, '(?m)^.*周.*$', 0);\n    let weekText = regexFirst(timeLine, '([0-9]+(?:\\s*[-—~]\\s*[0-9]+)?(?:\\s*周)?(?:\\s*[（(](?:单|双|单周|双周|周|全部)?[）)])?(?:\\s*[,，、]\\s*[0-9]+(?:\\s*[-—~]\\s*[0-9]+)?(?:\\s*周)?(?:\\s*[（(](?:单|双|单周|双周|周|全部)?[）)])?)*)', 1);\n    let weeks = weekRanges(weekText);\n    let secRaw = regexFirst(timeLine, '\\[?\\s*([0-9]{1,2}(?:\\s*[-—~,，]\\s*[0-9]{1,2})*)\\s*(?:小节\\s*)?节', 1);\n    let spans = len(secRaw) > 0 ? sections('', replace(secRaw, '—', '-')) : leftSpans;\n    let rest = len(timeLine) > 0 ? substring(plain, indexOf(plain, timeLine) + len(timeLine)) : '';\n    let after = filter(map(split(rest, '\\n'), fn(l) { trim(l) }), fn(l) { len(l) > 0 });\n    let teacherLabel = regexFirst(plain, '(?:老师|教师)[:：]\\s*([^\\n;；]+)', 1);\n    let roomLabel = regexFirst(plain, '(?:地点|教室|上课地点)[:：]\\s*([^\\n;；]+)', 1);\n    let teacher = len(teacherLabel) > 0 ? trim(teacherLabel) : (len(after) > 0 ? trim(after[0]) : '');\n    let room = len(roomLabel) > 0 ? trim(roomLabel) : (len(after) > 1 ? trim(after[1]) : '');\n    len(name) > 0 && len(weeks) > 0 && len(spans) == 2 ? [{\n      name: name, teacher: teacher, room: room, day: day,\n      startSection: int(spans[0]), endSection: int(spans[1]), weeks: weeks\n    }] : []\n  }) : []\n})",
+      "row": {
+        "name": "pick(row, ['name'])",
+        "code": "''",
+        "group": "''",
+        "teacher": "pick(row, ['teacher'])",
+        "room": "pick(row, ['room'])",
+        "sections": "[int(pick(row, ['startSection'])), int(pick(row, ['endSection']))]",
+        "note": "''",
+        "day": "int(pick(row, ['day']))",
+        "weeks": "row['weeks']"
+      }
+    }
+  ]
+}

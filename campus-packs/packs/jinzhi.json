@@ -1,0 +1,373 @@
+{
+  "protocol_version": 2,
+  "id": "jinzhi",
+  "name": {
+    "zh-CN": "金智新教务（neweas）",
+    "en": "Jinzhi NewEAS",
+    "zh-TW": "金智新教務（neweas）",
+    "zh-HK": "金智新教務（neweas）",
+    "ja": "金智新教務（neweas）"
+  },
+  "version": "1.0.0",
+  "maintainer": "NexioSchedule",
+  "category": "tool",
+  "description": {
+    "zh-CN": "金智新教务（neweas）纯 HTTP 直连：在教务网页登录后从浏览器请求头复制 X-Token，即可同步课表、成绩与考试。",
+    "en": "Jinzhi NewEAS over plain HTTP: sign in on the web portal, copy the X-Token request header from the browser, then sync timetable, grades and exams.",
+    "zh-TW": "金智新教務（neweas）純 HTTP 直連：在教務網頁登入後從瀏覽器請求標頭複製 X-Token，即可同步課表、成績與考試。",
+    "zh-HK": "金智新教務（neweas）純 HTTP 直連：在教務網頁登入後從瀏覽器請求標頭複製 X-Token，即可同步課表、成績與考試。",
+    "ja": "金智 NewEAS（neweas）を純粋な HTTP で直接接続：教務ポータルにログインし、ブラウザのリクエストヘッダーから X-Token をコピーすると、時間割・成績・試験を同期できます。"
+  },
+  "fields": [
+    {
+      "key": "baseUrl",
+      "kind": "url",
+      "required": true,
+      "label": {
+        "zh-CN": "教务地址（如 https://neweas.example.edu.cn）",
+        "en": "Base URL",
+        "zh-TW": "教務地址（如 https://neweas.example.edu.cn）",
+        "zh-HK": "教務地址（如 https://neweas.example.edu.cn）",
+        "ja": "教務URL（例：https://neweas.example.edu.cn）"
+      }
+    },
+    {
+      "key": "token",
+      "kind": "secret",
+      "required": true,
+      "label": {
+        "zh-CN": "X-Token（登录后浏览器请求头中的 X-Token）",
+        "en": "X-Token header from browser after login",
+        "zh-TW": "X-Token（登入後瀏覽器請求標頭中的 X-Token）",
+        "zh-HK": "X-Token（登入後瀏覽器請求標頭中的 X-Token）",
+        "ja": "X-Token（ログイン後のブラウザリクエストヘッダーの X-Token）"
+      }
+    },
+    {
+      "key": "weeks",
+      "required": false,
+      "default": "20",
+      "label": {
+        "zh-CN": "总周数",
+        "en": "Total weeks",
+        "zh-TW": "總週數",
+        "zh-HK": "總週數",
+        "ja": "総週数"
+      }
+    }
+  ],
+  "prepare": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/api/exam/selectById'",
+        "contentType": "application/json",
+        "headers": {
+          "Content-Type": "'application/json'",
+          "X-Token": "trim(token)"
+        }
+      },
+      "check": "body['data'] != null && str(body['data']['studentId']) != ''",
+      "message": "str(body['msg'])",
+      "error": {
+        "zh-CN": "获取学生信息失败：请检查教务地址与 X-Token",
+        "en": "Failed to load student info: check the portal URL and X-Token",
+        "zh-TW": "取得學生資訊失敗：請檢查教務網址與 X-Token",
+        "zh-HK": "取得學生資訊失敗：請檢查教務網址與 X-Token",
+        "ja": "学生情報の取得に失敗しました。教務URLとX-Tokenを確認してください"
+      },
+      "outputs": [
+        [
+          "studentId",
+          "str(body['data']['studentId'])"
+        ],
+        [
+          "studentName",
+          "str(body['data']['studentName'])"
+        ]
+      ]
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/api/semester/list'",
+        "contentType": "application/json",
+        "headers": {
+          "Content-Type": "'application/json'",
+          "X-Token": "trim(token)"
+        }
+      },
+      "outputs": [
+        [
+          "termId",
+          "let rows = body['data']; let cur = filter(rows, fn(r) { str(r['currYearTerm']) == '1' }); len(cur) > 0 ? str(cur[0]['yearTermID']) : (len(rows) > 0 ? str(rows[0]['yearTermID']) : '')"
+        ]
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": {
+        "zh-CN": "学期课表",
+        "en": "Timetable",
+        "zh-TW": "學期課表",
+        "zh-HK": "學期課表",
+        "ja": "時間割"
+      },
+      "action": {
+        "zh-CN": "同步课表",
+        "en": "Sync timetable",
+        "zh-TW": "同步課表",
+        "zh-HK": "同步課表",
+        "ja": "時間割を同期"
+      },
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/api/teachTask/list'",
+        "contentType": "application/json",
+        "headers": {
+          "Content-Type": "'application/json'",
+          "X-Token": "trim(token)"
+        },
+        "body": [
+          [
+            "yearTermId",
+            "termId"
+          ],
+          [
+            "studId",
+            "studentId"
+          ],
+          [
+            "weekNum",
+            "''"
+          ]
+        ]
+      },
+      "once": true,
+      "probe": false,
+      "totalWeeks": "int(weeks)",
+      "term": "termId",
+      "maxSections": "14",
+      "rows": "body['data'] == null ? [] : body['data']",
+      "row": {
+        "name": "trim(str(pick(row, ['courName'])))",
+        "code": "str(pick(row, ['courId']))",
+        "group": "str(pick(row, ['courOrder']))",
+        "teacher": "row['teacherList'] == null ? str(pick(row, ['teachResponse', 'teacherName'])) : join(map(row['teacherList'], fn(t) { str(pick(t, ['teacherName'])) }), '、')",
+        "room": "str(pick(row, ['roomId']))",
+        "sections": "[int(pick(row, ['startSection'])), int(pick(row, ['endSection']))]",
+        "note": "str(pick(row, ['itemBatchId']))",
+        "day": "int(pick(row, ['weekDay']))",
+        "weeks": "let a = int(pick(row, ['weekBegin'])); let b = int(pick(row, ['weekEnd'])); let mode = str(pick(row, ['lessType'])); filter(range(a, b + 1), fn(w) { mode == '单周' ? w % 2 == 1 : mode == '双周' ? w % 2 == 0 : true })"
+      }
+    },
+    {
+      "id": "grades",
+      "kind": "records",
+      "title": {
+        "zh-CN": "成绩查询",
+        "en": "Grades",
+        "zh-TW": "成績查詢",
+        "zh-HK": "成績查詢",
+        "ja": "成績照会"
+      },
+      "action": {
+        "zh-CN": "查询成绩",
+        "en": "Load grades",
+        "zh-TW": "查詢成績",
+        "zh-HK": "查詢成績",
+        "ja": "成績を取得"
+      },
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/api/grade/select'",
+        "contentType": "application/json",
+        "headers": {
+          "Content-Type": "'application/json'",
+          "X-Token": "trim(token)"
+        },
+        "body": [
+          [
+            "yearTermId",
+            "''"
+          ],
+          [
+            "studId",
+            "studentId"
+          ],
+          [
+            "currentPage",
+            "1"
+          ],
+          [
+            "pageSize",
+            "100"
+          ],
+          [
+            "status",
+            "''"
+          ]
+        ]
+      },
+      "rows": "body['data'] == null ? [] : (body['data']['records'] == null ? [] : body['data']['records'])",
+      "rowTitle": "trim(str(pick(row, ['courName'])))",
+      "columns": [
+        {
+          "label": {
+            "zh-CN": "成绩",
+            "en": "Score",
+            "zh-TW": "成績",
+            "zh-HK": "成績",
+            "ja": "成績"
+          },
+          "expr": "let s = str(pick(row, ['percAchieve'])); len(s) > 0 ? s : (len(str(pick(row, ['achieveGrade1']))) > 0 ? str(pick(row, ['achieveGrade1'])) : (len(str(pick(row, ['achieveGrade2']))) > 0 ? str(pick(row, ['achieveGrade2'])) : str(pick(row, ['noAchieveCause']))))",
+          "key": "score"
+        },
+        {
+          "label": {
+            "zh-CN": "学分",
+            "en": "Credits",
+            "zh-TW": "學分",
+            "zh-HK": "學分",
+            "ja": "単位"
+          },
+          "expr": "str(pick(row, ['courCredit']))",
+          "key": "credits"
+        },
+        {
+          "label": {
+            "zh-CN": "绩点",
+            "en": "GPA",
+            "zh-TW": "績點",
+            "zh-HK": "績點",
+            "ja": "GPA"
+          },
+          "expr": "str(pick(row, ['achieveQuot']))",
+          "key": "gpa"
+        },
+        {
+          "label": {
+            "zh-CN": "课程性质",
+            "en": "Type",
+            "zh-TW": "課程性質",
+            "zh-HK": "課程性質",
+            "ja": "科目区分"
+          },
+          "expr": "str(pick(row, ['reupFlagName']))",
+          "key": "type"
+        },
+        {
+          "label": {
+            "zh-CN": "学期",
+            "en": "Term",
+            "zh-TW": "學期",
+            "zh-HK": "學期",
+            "ja": "学期"
+          },
+          "expr": "str(pick(row, ['yearTermId']))",
+          "key": "term"
+        }
+      ]
+    },
+    {
+      "id": "exams",
+      "kind": "records",
+      "title": {
+        "zh-CN": "考试安排",
+        "en": "Exams",
+        "zh-TW": "考試安排",
+        "zh-HK": "考試安排",
+        "ja": "試験日程"
+      },
+      "action": {
+        "zh-CN": "查询考试",
+        "en": "Load exams",
+        "zh-TW": "查詢考試",
+        "zh-HK": "查詢考試",
+        "ja": "試験を取得"
+      },
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/api/exam/list'",
+        "contentType": "application/json",
+        "headers": {
+          "Content-Type": "'application/json'",
+          "X-Token": "trim(token)"
+        },
+        "body": [
+          [
+            "yearTermId",
+            "termId"
+          ],
+          [
+            "studId",
+            "studentId"
+          ],
+          [
+            "currentPage",
+            "1"
+          ],
+          [
+            "pageSize",
+            "100"
+          ],
+          [
+            "reUpFlag",
+            "''"
+          ]
+        ]
+      },
+      "rows": "body['data'] == null ? [] : (body['data']['records'] == null ? [] : body['data']['records'])",
+      "rowTitle": "trim(str(pick(row, ['courName'])))",
+      "columns": [
+        {
+          "label": {
+            "zh-CN": "时间",
+            "en": "Time",
+            "zh-TW": "時間",
+            "zh-HK": "時間",
+            "ja": "日時"
+          },
+          "expr": "let d = str(pick(row, ['examDate'])); let t = str(pick(row, ['timeExplain'])); len(d) > 0 || len(t) > 0 ? trim(d + ' ' + t) : '暂未安排'",
+          "key": "time"
+        },
+        {
+          "label": {
+            "zh-CN": "地点",
+            "en": "Room",
+            "zh-TW": "地點",
+            "zh-HK": "地點",
+            "ja": "場所"
+          },
+          "expr": "str(pick(row, ['roomId']))",
+          "key": "location"
+        },
+        {
+          "label": {
+            "zh-CN": "考试类型",
+            "en": "Exam type",
+            "zh-TW": "考試類型",
+            "zh-HK": "考試類型",
+            "ja": "試験種別"
+          },
+          "expr": "str(pick(row, ['examType']))",
+          "key": "examName"
+        },
+        {
+          "label": {
+            "zh-CN": "教师",
+            "en": "Teacher",
+            "zh-TW": "教師",
+            "zh-HK": "教師",
+            "ja": "教員"
+          },
+          "expr": "row['teacherList'] == null ? '' : join(map(row['teacherList'], fn(t) { str(pick(t, ['teacherName'])) }), '、')",
+          "key": "teacher"
+        }
+      ]
+    }
+  ]
+}

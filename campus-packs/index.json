@@ -1,0 +1,473 @@
+{
+  "protocol_version": 2,
+  "packs": [
+    {
+      "id": "kingosoft",
+      "name": {
+        "zh-CN": "青果 / 喜鹊儿",
+        "en": "Kingosoft / Xiqueer",
+        "zh-TW": "青果 / 喜鵲兒",
+        "zh-HK": "青果 / 喜鵲兒",
+        "ja": "青果 / 喜鵲児"
+      },
+      "description": "青果教务（喜鹊儿 App）纯 HTTP 直连：同步课表、查询成绩与考试安排。",
+      "version": "2.0.0",
+      "maintainer": "NexioSchedule",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": {
+            "zh-CN": "学期课表",
+            "en": "Timetable",
+            "zh-TW": "學期課表",
+            "zh-HK": "學期課表",
+            "ja": "学期の時間割"
+          }
+        },
+        {
+          "id": "grades",
+          "title": {
+            "zh-CN": "成绩查询",
+            "en": "Grades",
+            "zh-TW": "成績查詢",
+            "zh-HK": "成績查詢",
+            "ja": "成績照会"
+          }
+        },
+        {
+          "id": "exams",
+          "title": {
+            "zh-CN": "考试安排",
+            "en": "Exams",
+            "zh-TW": "考試安排",
+            "zh-HK": "考試安排",
+            "ja": "試験日程"
+          }
+        }
+      ],
+      "path": "packs/kingosoft.json",
+      "category": "tool"
+    },
+    {
+      "id": "qiangzhi",
+      "name": {
+        "zh-CN": "强智教务（智校园接口）",
+        "en": "Qiangzhi (ZhiXiaoYuan API)",
+        "zh-TW": "強智教務（智校園介面）",
+        "zh-HK": "強智教務（智校園介面）",
+        "ja": "強智教務（智キャンパスAPI）"
+      },
+      "description": "强智教务 App 开放接口纯 HTTP 直连：账号取 token 后同步学期课表、查询成绩、考试与空教室。接口地址填教务域名的 /app.do（部分 ASPX 版本为 /app/app.ashx）。",
+      "version": "1.1.0",
+      "maintainer": "NexioSchedule",
+      "category": "tool",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": {
+            "zh-CN": "学期课表",
+            "en": "Timetable",
+            "zh-TW": "學期課表",
+            "zh-HK": "學期課表",
+            "ja": "学期の時間割"
+          }
+        },
+        {
+          "id": "grades",
+          "title": {
+            "zh-CN": "成绩查询",
+            "en": "Grades",
+            "zh-TW": "成績查詢",
+            "zh-HK": "成績查詢",
+            "ja": "成績照会"
+          }
+        },
+        {
+          "id": "exams",
+          "title": {
+            "zh-CN": "考试安排",
+            "en": "Exams",
+            "zh-TW": "考試安排",
+            "zh-HK": "考試安排",
+            "ja": "試験日程"
+          }
+        },
+        {
+          "id": "classrooms",
+          "title": {
+            "zh-CN": "空教室查询",
+            "en": "Empty classrooms",
+            "zh-TW": "空教室查詢",
+            "zh-HK": "空教室查詢",
+            "ja": "空き教室"
+          }
+        }
+      ],
+      "path": "packs/qiangzhi.json"
+    },
+    {
+      "id": "zfsoft",
+      "name": {
+        "zh-CN": "正方教务（jwglxt 网页版）",
+        "en": "ZFSoft (jwglxt web)",
+        "zh-TW": "正方教務（jwglxt 網頁版）",
+        "zh-HK": "正方教務（jwglxt 網頁版）",
+        "ja": "正方教務（jwglxt Web版）"
+      },
+      "description": {
+        "zh-CN": "正方新版教务（jwglxt）纯 HTTP 直连：填写网页登录后的 Cookie 后同步学期课表、查询成绩与考试安排。",
+        "en": "ZFSoft jwglxt over plain HTTP: paste the browser session cookie to sync the term timetable and load grades and exams.",
+        "zh-TW": "正方新版教務（jwglxt）純 HTTP 直連：填寫網頁登入後的 Cookie 後同步學期課表、查詢成績與考試安排。",
+        "zh-HK": "正方新版教務（jwglxt）純 HTTP 直連：填寫網頁登入後的 Cookie 後同步學期課表、查詢成績與考試安排。",
+        "ja": "正方教務（jwglxt）を HTTP で直接取得：ブラウザの Cookie を貼り付けて学期の時間割・成績・試験を取得します。"
+      },
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "tool",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": {
+            "zh-CN": "学期课表",
+            "en": "Timetable",
+            "zh-TW": "學期課表",
+            "zh-HK": "學期課表",
+            "ja": "学期の時間割"
+          }
+        },
+        {
+          "id": "grades",
+          "title": {
+            "zh-CN": "成绩查询",
+            "en": "Grades",
+            "zh-TW": "成績查詢",
+            "zh-HK": "成績查詢",
+            "ja": "成績照会"
+          }
+        },
+        {
+          "id": "exams",
+          "title": {
+            "zh-CN": "考试安排",
+            "en": "Exams",
+            "zh-TW": "考試安排",
+            "zh-HK": "考試安排",
+            "ja": "試験日程"
+          }
+        }
+      ],
+      "path": "packs/zfsoft.json"
+    },
+    {
+      "id": "chaoxing",
+      "name": {
+        "zh-CN": "超星智慧教务",
+        "en": "Chaoxing Academic",
+        "zh-TW": "超星智慧教務",
+        "zh-HK": "超星智慧教務",
+        "ja": "超星スマート教務"
+      },
+      "description": {
+        "zh-CN": "超星智慧教务（/admin）纯 HTTP 直连：填写网页登录后的 Cookie 后同步学期课表、查询成绩与考试安排。",
+        "en": "Chaoxing Academic (/admin) over plain HTTP: paste the browser session cookie to sync the term timetable and load grades and exams.",
+        "zh-TW": "超星智慧教務（/admin）純 HTTP 直連：填寫網頁登入後的 Cookie 後同步學期課表、查詢成績與考試安排。",
+        "zh-HK": "超星智慧教務（/admin）純 HTTP 直連：填寫網頁登入後的 Cookie 後同步學期課表、查詢成績與考試安排。",
+        "ja": "超星スマート教務（/admin）を HTTP で直接取得：ブラウザの Cookie を貼り付けて時間割・成績・試験を取得します。"
+      },
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "tool",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": {
+            "zh-CN": "学期课表",
+            "en": "Timetable",
+            "zh-TW": "學期課表",
+            "zh-HK": "學期課表",
+            "ja": "学期の時間割"
+          }
+        },
+        {
+          "id": "grades",
+          "title": {
+            "zh-CN": "成绩查询",
+            "en": "Grades",
+            "zh-TW": "成績查詢",
+            "zh-HK": "成績查詢",
+            "ja": "成績照会"
+          }
+        },
+        {
+          "id": "exams",
+          "title": {
+            "zh-CN": "考试安排",
+            "en": "Exams",
+            "zh-TW": "考試安排",
+            "zh-HK": "考試安排",
+            "ja": "試験日程"
+          }
+        }
+      ],
+      "path": "packs/chaoxing.json"
+    },
+    {
+      "id": "chengfang",
+      "name": {
+        "zh-CN": "乘方教务",
+        "en": "Chengfang Academic",
+        "zh-TW": "乘方教務",
+        "zh-HK": "乘方教務",
+        "ja": "乗方教務"
+      },
+      "description": {
+        "zh-CN": "乘方教务（/new/student）纯 HTTP 直连：填写网页登录后的 Cookie 后同步学期课表、查询成绩与考试安排。",
+        "en": "Chengfang Academic (/new/student) over plain HTTP: paste the browser session cookie to sync the term timetable and load grades and exams.",
+        "zh-TW": "乘方教務（/new/student）純 HTTP 直連：填寫網頁登入後的 Cookie 後同步學期課表、查詢成績與考試安排。",
+        "zh-HK": "乘方教務（/new/student）純 HTTP 直連：填寫網頁登入後的 Cookie 後同步學期課表、查詢成績與考試安排。",
+        "ja": "乗方教務（/new/student）を HTTP で直接取得：ブラウザの Cookie を貼り付けて時間割・成績・試験を取得します。"
+      },
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "tool",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": {
+            "zh-CN": "学期课表",
+            "en": "Timetable",
+            "zh-TW": "學期課表",
+            "zh-HK": "學期課表",
+            "ja": "時間割"
+          }
+        },
+        {
+          "id": "grades",
+          "title": {
+            "zh-CN": "成绩查询",
+            "en": "Grades",
+            "zh-TW": "成績查詢",
+            "zh-HK": "成績查詢",
+            "ja": "成績照会"
+          }
+        },
+        {
+          "id": "exams",
+          "title": {
+            "zh-CN": "考试安排",
+            "en": "Exams",
+            "zh-TW": "考試安排",
+            "zh-HK": "考試安排",
+            "ja": "試験日程"
+          }
+        }
+      ],
+      "path": "packs/chengfang.json"
+    },
+    {
+      "id": "jsxsd",
+      "name": {
+        "zh-CN": "旧强智教务（jsxsd）",
+        "en": "Legacy Qiangzhi (jsxsd)",
+        "zh-TW": "舊強智教務（jsxsd）",
+        "zh-HK": "舊強智教務（jsxsd）",
+        "ja": "旧強智教務（jsxsd）"
+      },
+      "description": {
+        "zh-CN": "旧版强智教务（/jsxsd）纯 HTTP 直连：粘贴网页登录后的 Cookie 后，从课表页 HTML 解析学期课表。",
+        "en": "Legacy Qiangzhi (/jsxsd) over plain HTTP: paste the browser session cookie to parse the term timetable from the HTML page.",
+        "zh-TW": "舊版強智教務（/jsxsd）純 HTTP 直連：貼上網頁登入後的 Cookie 後，從課表頁 HTML 解析學期課表。",
+        "zh-HK": "舊版強智教務（/jsxsd）純 HTTP 直連：貼上網頁登入後的 Cookie 後，從課表頁 HTML 解析學期課表。",
+        "ja": "旧版強智教務（/jsxsd）を HTTP で直接取得：ブラウザの Cookie を貼り付けて時間割ページの HTML から解析します。"
+      },
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "tool",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": {
+            "zh-CN": "学期课表",
+            "en": "Timetable",
+            "zh-TW": "學期課表",
+            "zh-HK": "學期課表",
+            "ja": "時間割"
+          }
+        }
+      ],
+      "path": "packs/jsxsd.json"
+    },
+    {
+      "id": "zf_old",
+      "name": {
+        "zh-CN": "正方教务（旧版 ASP.NET）",
+        "en": "ZFSoft Legacy (ASP.NET)",
+        "zh-TW": "正方教務（舊版 ASP.NET）",
+        "zh-HK": "正方教務（舊版 ASP.NET）",
+        "ja": "正方教務（旧版 ASP.NET）"
+      },
+      "description": {
+        "zh-CN": "旧版正方教务（xskbcx.aspx）纯 HTTP 直连：粘贴网页登录后的 Cookie 并填写学号，从课表页 HTML 表格解析学期课表（默认当前学期）。",
+        "en": "Legacy ZFSoft ASP.NET schedule page over plain HTTP: paste the browser session cookie and student ID to parse the current term timetable from the HTML table.",
+        "zh-TW": "舊版正方教務（xskbcx.aspx）純 HTTP 直連：貼上網頁登入後的 Cookie 並填寫學號，從課表頁 HTML 表格解析學期課表（預設當前學期）。",
+        "zh-HK": "舊版正方教務（xskbcx.aspx）純 HTTP 直連：貼上網頁登入後的 Cookie 並填寫學號，從課表頁 HTML 表格解析學期課表（預設當前學期）。",
+        "ja": "旧版正方教務（xskbcx.aspx）を HTTP で直接取得：ブラウザの Cookie と学籍番号を入力し、時間割ページの HTML 表から現在学期の時間割を解析します。"
+      },
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "tool",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": {
+            "zh-CN": "学期课表",
+            "en": "Timetable",
+            "zh-TW": "學期課表",
+            "zh-HK": "學期課表",
+            "ja": "時間割"
+          }
+        }
+      ],
+      "path": "packs/zf_old.json"
+    },
+    {
+      "id": "eams",
+      "name": {
+        "zh-CN": "树维教务（EAMS）",
+        "en": "TreeWay EAMS",
+        "zh-TW": "樹維教務（EAMS）",
+        "zh-HK": "樹維教務（EAMS）",
+        "ja": "樹維教務（EAMS）"
+      },
+      "description": {
+        "zh-CN": "树维 / 金智 EAMS 教务（courseTableForStd.action）纯 HTTP 直连：填写网页登录后的 Cookie 后，解析课表页内嵌课表脚本并展开整学期课表。",
+        "en": "TreeWay EAMS over plain HTTP: paste the browser session cookie to parse the embedded timetable script for the whole term.",
+        "zh-TW": "樹維 / 金智 EAMS 教務（courseTableForStd.action）純 HTTP 直連：填寫網頁登入後的 Cookie 後，解析課表頁內嵌課表腳本並展開整學期課表。",
+        "zh-HK": "樹維 / 金智 EAMS 教務（courseTableForStd.action）純 HTTP 直連：填寫網頁登入後的 Cookie 後，解析課表頁內嵌課表腳本並展開整學期課表。",
+        "ja": "樹維 / 金智 EAMS 教務（courseTableForStd.action）を HTTP で直接取得：ブラウザの Cookie を貼り付けて時間割ページの埋め込みスクリプトを解析します。"
+      },
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "tool",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": {
+            "zh-CN": "学期课表",
+            "en": "Timetable",
+            "zh-TW": "學期課表",
+            "zh-HK": "學期課表",
+            "ja": "時間割"
+          }
+        }
+      ],
+      "path": "packs/eams.json"
+    },
+    {
+      "id": "jinzhi",
+      "name": {
+        "zh-CN": "金智新教务（neweas）",
+        "en": "Jinzhi NewEAS",
+        "zh-TW": "金智新教務（neweas）",
+        "zh-HK": "金智新教務（neweas）",
+        "ja": "金智新教務（neweas）"
+      },
+      "description": {
+        "zh-CN": "金智新教务（neweas）纯 HTTP 直连：在教务网页登录后从浏览器请求头复制 X-Token，即可同步课表、成绩与考试。",
+        "en": "Jinzhi NewEAS over plain HTTP: sign in on the web portal, copy the X-Token request header from the browser, then sync timetable, grades and exams.",
+        "zh-TW": "金智新教務（neweas）純 HTTP 直連：在教務網頁登入後從瀏覽器請求標頭複製 X-Token，即可同步課表、成績與考試。",
+        "zh-HK": "金智新教務（neweas）純 HTTP 直連：在教務網頁登入後從瀏覽器請求標頭複製 X-Token，即可同步課表、成績與考試。",
+        "ja": "金智新教務（neweas）を HTTP で直接取得：Web ポータルにログインし、ブラウザのリクエストヘッダから X-Token をコピーして時間割・成績・試験を取得します。"
+      },
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "tool",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": {
+            "zh-CN": "学期课表",
+            "en": "Timetable",
+            "zh-TW": "學期課表",
+            "zh-HK": "學期課表",
+            "ja": "時間割"
+          }
+        },
+        {
+          "id": "grades",
+          "title": {
+            "zh-CN": "成绩查询",
+            "en": "Grades",
+            "zh-TW": "成績查詢",
+            "zh-HK": "成績查詢",
+            "ja": "成績照会"
+          }
+        },
+        {
+          "id": "exams",
+          "title": {
+            "zh-CN": "考试安排",
+            "en": "Exams",
+            "zh-TW": "考試安排",
+            "zh-HK": "考試安排",
+            "ja": "試験日程"
+          }
+        }
+      ],
+      "path": "packs/jinzhi.json"
+    },
+    {
+      "id": "fafu",
+      "name": {
+        "zh-CN": "福建农林大学教务（正方旧版）",
+        "en": "FAFU Academic Affairs (Legacy ZFSoft)",
+        "zh-TW": "福建農林大學教務（正方舊版）",
+        "zh-HK": "福建農林大學教務（正方舊版）",
+        "ja": "福建農林大学教務（正方旧版）"
+      },
+      "description": {
+        "zh-CN": "福建农林大学专属适配：支持 jwgl.fafu.edu.cn（金山学院为 jsxyjwgl.fafu.edu.cn）。填写学号与密码后自动完成登录与验证码识别（内置 iFAFU 同款模型），自动维护教务路径会话，解析课表、成绩（xscjcx_dq_fafu.aspx）和考试安排（xskscx.aspx）。",
+        "en": "Dedicated pack for Fujian Agriculture and Forestry University (jwgl.fafu.edu.cn; Jinshan College: jsxyjwgl.fafu.edu.cn). Sign in automatically with student ID, password and built-in captcha OCR, keeping the path-based session for timetable, grades (xscjcx_dq_fafu.aspx) and exams (xskscx.aspx).",
+        "zh-TW": "福建農林大學專屬適配：支援 jwgl.fafu.edu.cn（金山學院為 jsxyjwgl.fafu.edu.cn）。填寫學號與密碼後自動完成登入與驗證碼識別（內建 iFAFU 同款模型），自動維護教務路徑會話，解析課表、成績與考試安排。",
+        "zh-HK": "福建農林大學專屬適配：支援 jwgl.fafu.edu.cn（金山學院為 jsxyjwgl.fafu.edu.cn）。填寫學號與密碼後自動完成登入與驗證碼識別（內建 iFAFU 同款模型），自動維護教務路徑會話，解析課表、成績與考試安排。",
+        "ja": "福建農林大学専用アダプタ：jwgl.fafu.edu.cn（金山学院は jsxyjwgl.fafu.edu.cn）に対応。学籍番号とパスワードで自動ログインし、認証コード認識後に時間割・成績・試験日程を取得します。"
+      },
+      "version": "2.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": {
+            "zh-CN": "学期课表",
+            "en": "Timetable",
+            "zh-TW": "學期課表",
+            "zh-HK": "學期課表",
+            "ja": "学期の時間割"
+          }
+        },
+        {
+          "id": "grades",
+          "title": {
+            "zh-CN": "成绩查询",
+            "en": "Grades",
+            "zh-TW": "成績查詢",
+            "zh-HK": "成績查詢",
+            "ja": "成績照会"
+          }
+        },
+        {
+          "id": "exams",
+          "title": {
+            "zh-CN": "考试安排",
+            "en": "Exams",
+            "zh-TW": "考試安排",
+            "zh-HK": "考試安排",
+            "ja": "試験日程"
+          }
+        }
+      ],
+      "path": "packs/fafu.json"
+    }
+  ]
+}

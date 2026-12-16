@@ -310,7 +310,7 @@
           "category": 2,
           "asset_js_path": "resources/FAFU/fafu.js",
           "import_url": "http://jwgl.fafu.edu.cn/",
-          "description": "正方教务课表适配。登录教务系统后直接点导入即可，不需要手动进入「课表查询」页；脚本会自动请求课表接口并读取学年/学期。",
+          "description": "登录教务系统后直接点击导入，自动读取整学期课表与作息。",
           "maintainer": "Nexio课程表"
         }
       ]
@@ -326,7 +326,7 @@
           "category": 2,
           "asset_js_path": "resources/FAFU_JSXY/fafu.js",
           "import_url": "http://jsxyjwgl.fafu.edu.cn/",
-          "description": "正方教务课表适配。登录教务系统后直接点导入即可，不需要手动进入「课表查询」页；脚本会自动请求课表接口并读取学年/学期。",
+          "description": "登录教务系统后直接点击导入，自动读取整学期课表与作息。",
           "maintainer": "Nexio课程表"
         }
       ]

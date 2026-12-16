@@ -2,7 +2,7 @@
   "protocol_version": 2,
   "id": "fafu_jsxy",
   "name": "福建农林大学金山学院",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "maintainer": "NexioSchedule",
   "category": "school",
   "description": "福建农林大学金山学院专属适配：支持 jsxyjwgl.fafu.edu.cn。填写学号与密码后自动完成登录与验证码识别（内置 iFAFU 同款模型），自动维护教务路径会话，解析成绩（xscjcx_dq_fafu.aspx）、考试安排与选修学分（xskscx.aspx）；课表更新直接调用脚本库里的 FAFU 脚本，无需填写总周数。",
@@ -322,11 +322,11 @@
     "stop": "contains(body, '密码错误') || contains(body, '用户名不存在') || contains(body, '锁定') || contains(body, '禁用')"
   },
   "library": {
-    "school_id": "FAFU",
-    "school_name": "福建农林大学",
-    "adapter_id": "FAFU_01",
-    "adapter_name": "福建农林大学FAFU",
-    "asset_js_path": "resources/FAFU/fafu.js",
+    "school_id": "FAFU_JSXY",
+    "school_name": "福建农林大学金山学院",
+    "adapter_id": "FAFU_JSXY_01",
+    "adapter_name": "福建农林大学金山学院",
+    "asset_js_path": "resources/FAFU_JSXY/fafu.js",
     "import_url": "http://jsxyjwgl.fafu.edu.cn/",
     "maintainer": "Nexio课程表"
   }

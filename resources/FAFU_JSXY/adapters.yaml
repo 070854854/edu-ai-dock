@@ -1,0 +1,11 @@
+# resources/FAFU_JSXY/adapters.yaml
+# 福建农林大学金山学院（正方教务，jsxyjwgl.fafu.edu.cn）
+
+adapters:
+  - adapter_id: "FAFU_JSXY_01"
+    adapter_name: "福建农林大学金山学院"
+    category: "BACHELOR_AND_ASSOCIATE"
+    asset_js_path: "fafu.js"
+    import_url: "http://jsxyjwgl.fafu.edu.cn/"
+    maintainer: "Nexio课程表"
+    description: "正方教务课表适配。登录教务系统后直接点导入即可，不需要手动进入「课表查询」页；脚本会自动请求课表接口并读取学年/学期。"

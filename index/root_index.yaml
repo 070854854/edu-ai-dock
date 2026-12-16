@@ -81,6 +81,10 @@ schools:
     name: "福建农林大学"
     initial: "F"
 
+  - id: "FAFU_JSXY"
+    name: "福建农林大学金山学院"
+    initial: "F"
+
   - id: "FJJX"
     name: "福建江夏学院"
     initial: "F"

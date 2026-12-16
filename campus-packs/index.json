@@ -190,9 +190,9 @@
     },
     {
       "id": "fafu",
-      "name": "福建农林大学教务（正方旧版）",
-      "description": "福建农林大学专属适配：支持 jwgl.fafu.edu.cn（金山学院为 jsxyjwgl.fafu.edu.cn）。填写学号与密码后自动完成登录与验证码识别（内置 iFAFU 同款模型），自动维护教务路径会话，解析成绩（xscjcx_dq_fafu.aspx）、考试安排与选修学分（xskscx.aspx）；课表更新直接调用脚本库里的 FAFU 脚本，无需填写总周数。",
-      "version": "2.4.1",
+      "name": "福建农林大学本科教务",
+      "description": "福建农林大学本科教务专属适配：支持 jwgl.fafu.edu.cn。填写学号与密码后自动完成登录与验证码识别（内置 iFAFU 同款模型），自动维护教务路径会话，解析成绩（xscjcx_dq_fafu.aspx）、考试安排与选修学分（xskscx.aspx）；课表更新直接调用脚本库里的 FAFU 脚本，无需填写总周数。",
+      "version": "2.4.2",
       "maintainer": "NexioSchedule",
       "category": "school",
       "capabilities": [
@@ -214,6 +214,33 @@
         }
       ],
       "path": "packs/fafu.json"
+    },
+    {
+      "id": "fafu_jsxy",
+      "name": "福建农林大学金山学院",
+      "description": "福建农林大学金山学院专属适配：支持 jsxyjwgl.fafu.edu.cn。填写学号与密码后自动完成登录与验证码识别（内置 iFAFU 同款模型），自动维护教务路径会话，解析成绩（xscjcx_dq_fafu.aspx）、考试安排与选修学分（xskscx.aspx）；课表更新直接调用脚本库里的 FAFU 脚本，无需填写总周数。",
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "成绩查询"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        },
+        {
+          "id": "credits",
+          "title": "选修学分查询"
+        }
+      ],
+      "path": "packs/fafu_jsxy.json"
     }
   ]
 }

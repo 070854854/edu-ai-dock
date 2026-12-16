@@ -1,0 +1,333 @@
+{
+  "protocol_version": 2,
+  "id": "fafu_jsxy",
+  "name": "福建农林大学金山学院",
+  "version": "1.0.0",
+  "maintainer": "NexioSchedule",
+  "category": "school",
+  "description": "福建农林大学金山学院专属适配：支持 jsxyjwgl.fafu.edu.cn。填写学号与密码后自动完成登录与验证码识别（内置 iFAFU 同款模型），自动维护教务路径会话，解析成绩（xscjcx_dq_fafu.aspx）、考试安排与选修学分（xskscx.aspx）；课表更新直接调用脚本库里的 FAFU 脚本，无需填写总周数。",
+  "fields": [
+    {
+      "key": "username",
+      "required": true,
+      "label": "学号",
+      "group": "账号配置"
+    },
+    {
+      "key": "password",
+      "kind": "secret",
+      "required": true,
+      "label": "教务密码",
+      "group": "账号配置"
+    },
+    {
+      "key": "baseUrl",
+      "kind": "url",
+      "required": true,
+      "default": "http://jsxyjwgl.fafu.edu.cn",
+      "label": "教务地址",
+      "group": "教务设置"
+    }
+  ],
+  "prepare": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "sBase + '/xs_main.aspx?xh=' + trim(username)",
+        "headers": {
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'",
+          "Referer": "sBase + '/default2.aspx'"
+        },
+        "raw": true,
+        "charset": "gbk"
+      },
+      "check": "!contains(body, '请登录') && !contains(body, 'txtSecretCode') && !contains(body, 'CheckCode.aspx')",
+      "error": "登录状态未能保持，请检查教务地址是否正确",
+      "outputs": [
+        [
+          "xm",
+          "let a = regexFirst(body, 'xskbcx\\.aspx\\?[^\"\\s>]*xm=([^&\"\\s>]+)', 1); let b = regexFirst(body, 'xm=([^&\"\\s>]+)', 1); len(a) > 0 ? a : (len(b) > 0 ? b : '')"
+        ]
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "grades",
+      "kind": "records",
+      "title": "成绩查询",
+      "action": "查询成绩",
+      "request": {
+        "method": "POST",
+        "url": "sBase + '/xscjcx_dq_fafu.aspx?xh=' + trim(username) + '&xm=' + xmParam + '&gnmkdm=N121605'",
+        "headers": {
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'",
+          "Referer": "sBase + '/xs_main.aspx?xh=' + trim(username)"
+        },
+        "raw": true,
+        "charset": "gbk",
+        "body": [
+          [
+            "__EVENTTARGET",
+            "'ddlxq'"
+          ],
+          [
+            "__EVENTARGUMENT",
+            "''"
+          ],
+          [
+            "__VIEWSTATE",
+            "gradeViewstate"
+          ],
+          [
+            "ddlxn",
+            "'全部'"
+          ],
+          [
+            "ddlxq",
+            "'全部'"
+          ],
+          [
+            "btnCx",
+            "' 查  询 '"
+          ]
+        ]
+      },
+      "rows": "flatMap(htmlGrids(body), fn(g) {\n  let cells = g['cells'];\n  let rows = g['rows'];\n  let headerRows = filter(rows, fn(rc) {\n    let names = filter(rc, fn(c) {\n      let t = trim(c['text']);\n      contains(t, '课程名称') || contains(t, '课程名') || t == '课程' || contains(t, '科目')\n    });\n    len(names) > 0 && len(filter(rc, fn(x) { contains(x['text'], '成绩') })) > 0\n  });\n  let headerCells = len(headerRows) > 0 ? headerRows[0] : [];\n  let headerRow = len(headerCells) > 0 ? headerCells[0]['row'] : -1;\n  let headerMap = toMap(map(headerCells, fn(h) { [str(h['col']), trim(h['text'])] }));\n  let headerOf = fn(cell) {\n    let v = headerMap[str(cell['col'])];\n    v != null ? str(v) : ''\n  };\n  headerRow >= 0 ? flatMap(filter(rows, fn(rc) {\n    let r = len(rc) > 0 ? rc[0]['row'] : -1;\n    r > headerRow && r <= headerRow + 300\n  }), fn(rc) {\n    let rowCells = filter(rc, fn(c) { len(trim(c['text'])) > 0 });\n    let nameCells = filter(rowCells, fn(c) {\n      let h = headerOf(c);\n      contains(h, '课程名称') || contains(h, '课程名') || h == '课程' || contains(h, '科目')\n    });\n    let name = len(nameCells) > 0 ? trim(nameCells[0]['text']) : '';\n    let scoreCells = filter(rowCells, fn(c) {\n      let h = headerOf(c);\n      contains(h, '总评') || contains(h, '总成绩') || contains(h, '最终') || h == '成绩'\n    });\n    let anyScoreCells = filter(rowCells, fn(c) { contains(headerOf(c), '成绩') && !contains(headerOf(c), '平时') && !contains(headerOf(c), '期末') && !contains(headerOf(c), '期中') && !contains(headerOf(c), '补考') && !contains(headerOf(c), '重修') });\n    let score = len(scoreCells) > 0 ? trim(scoreCells[0]['text']) : (len(anyScoreCells) > 0 ? trim(anyScoreCells[0]['text']) : '');\n    let creditCells = filter(rowCells, fn(c) { contains(headerOf(c), '学分') });\n    let credits = len(creditCells) > 0 ? trim(creditCells[0]['text']) : '';\n    let gpaCells = filter(rowCells, fn(c) { contains(headerOf(c), '绩点') });\n    let gpa = len(gpaCells) > 0 ? trim(gpaCells[0]['text']) : '';\n    let yearCells = filter(rowCells, fn(c) { contains(headerOf(c), '学年') });\n    let semCells = filter(rowCells, fn(c) { contains(headerOf(c), '学期') });\n    let year = len(yearCells) > 0 ? trim(yearCells[0]['text']) : '';\n    let sem = len(semCells) > 0 ? trim(semCells[0]['text']) : '';\n    let term = len(year) > 0 && len(sem) > 0 ? year + ' 第' + sem + '学期' : (len(year) > 0 ? year : sem);\n    let typeCells = filter(rowCells, fn(c) { contains(headerOf(c), '性质') || contains(headerOf(c), '类别') || contains(headerOf(c), '修读') });\n    let type = len(typeCells) > 0 ? trim(typeCells[0]['text']) : '';\n    let noteCells = filter(rowCells, fn(c) { contains(headerOf(c), '备注') });\n    let categoryCells = filter(rowCells, fn(c) { contains(headerOf(c), '归属') });\n    let category = len(categoryCells) > 0 ? trim(categoryCells[0]['text']) : '';\n    let note = join(filter(map(noteCells, fn(c) { trim(c['text']) }), fn(x) { len(x) > 0 }), ' · ');\n    len(name) > 0 && !contains(name, '课程名称') && !contains(name, '合计') && !contains(name, '平均') ? [{\n      title: name, score: score, credits: credits, gpa: gpa, term: term, type: type, category: category, note: note\n    }] : []\n  }) : []\n})",
+      "rowTitle": "row['title']",
+      "columns": [
+        {
+          "key": "score",
+          "label": "成绩",
+          "expr": "row['score']"
+        },
+        {
+          "key": "credits",
+          "label": "学分",
+          "expr": "row['credits']"
+        },
+        {
+          "key": "gpa",
+          "label": "绩点",
+          "expr": "row['gpa']"
+        },
+        {
+          "key": "term",
+          "label": "学期",
+          "expr": "row['term']"
+        },
+        {
+          "key": "type",
+          "label": "课程性质",
+          "expr": "row['type']"
+        },
+        {
+          "key": "note",
+          "label": "备注",
+          "expr": "row['note']"
+        },
+        {
+          "key": "category",
+          "label": "课程归属",
+          "expr": "row['category']"
+        }
+      ],
+      "check": "!contains(body, \"alert('\") && !contains(body, '教学质量评价') && !contains(body, 'txtSecretCode')",
+      "message": "let a = regexFirst(body, \"alert\\\\('([^']+)'\\\\)\", 1); len(a) > 0 ? a : regexFirst(body, '(?:未进行|教学质量评价|请登录|重新登录|无权|异常)[^<\\\\r\\\\n]*', 0)",
+      "error": "教务系统返回异常页面，请稍后重试",
+      "prepare": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "sBase + '/xscjcx_dq_fafu.aspx?xh=' + trim(username) + '&xm=' + xmParam + '&gnmkdm=N121605'",
+            "headers": {
+              "User-Agent": "'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'",
+              "Referer": "sBase + '/xs_main.aspx?xh=' + trim(username)"
+            },
+            "raw": true,
+            "charset": "gbk"
+          },
+          "outputs": [
+            [
+              "gradeViewstate",
+              "let a = regexFirst(body, '(?is)<input[^>]*name=\"__VIEWSTATE\"[^>]*value=\"([^\"]*)\"', 1); len(a) > 0 ? a : regexFirst(body, '(?is)<input[^>]*value=\"([^\"]*)\"[^>]*name=\"__VIEWSTATE\"', 1)"
+            ]
+          ],
+          "check": "!contains(body, \"alert('\") && !contains(body, '教学质量评价') && !contains(body, 'txtSecretCode')",
+          "message": "let a = regexFirst(body, \"alert\\\\('([^']+)'\\\\)\", 1); len(a) > 0 ? a : regexFirst(body, '(?:未进行|教学质量评价|请登录|重新登录|无权|异常)[^<\\\\r\\\\n]*', 0)",
+          "error": "教务系统返回异常页面，请稍后重试"
+        }
+      ]
+    },
+    {
+      "id": "exams",
+      "kind": "records",
+      "title": "考试安排",
+      "action": "查询考试",
+      "request": {
+        "method": "GET",
+        "url": "sBase + '/xskscx.aspx?xh=' + trim(username) + '&xm=' + xmParam + '&gnmkdm=N121604'",
+        "headers": {
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'",
+          "Referer": "sBase + '/xs_main.aspx?xh=' + trim(username)"
+        },
+        "raw": true,
+        "charset": "gbk"
+      },
+      "rows": "flatMap(htmlGrids(body), fn(g) {\n  let cells = g['cells'];\n  let rows = g['rows'];\n  let headerRows = filter(rows, fn(rc) {\n    let names = filter(rc, fn(c) {\n      let t = trim(c['text']);\n      contains(t, '考试科目') || contains(t, '考试课程') || contains(t, '课程名称') || contains(t, '课程') || contains(t, '科目')\n    });\n    let times = filter(rc, fn(x) { contains(x['text'], '考试时间') || contains(x['text'], '时间') || contains(x['text'], '地点') });\n    len(names) > 0 && len(times) > 0\n  });\n  let headerCells = len(headerRows) > 0 ? headerRows[0] : [];\n  let headerRow = len(headerCells) > 0 ? headerCells[0]['row'] : -1;\n  let headerMap = toMap(map(headerCells, fn(h) { [str(h['col']), trim(h['text'])] }));\n  let headerOf = fn(cell) {\n    let v = headerMap[str(cell['col'])];\n    v != null ? str(v) : ''\n  };\n  headerRow >= 0 ? flatMap(filter(rows, fn(rc) {\n    let r = len(rc) > 0 ? rc[0]['row'] : -1;\n    r > headerRow && r <= headerRow + 150\n  }), fn(rc) {\n    let rowCells = filter(rc, fn(c) { len(trim(c['text'])) > 0 });\n    let titleCells = filter(rowCells, fn(c) {\n      let h = headerOf(c);\n      (contains(h, '考试科目') || contains(h, '考试课程') || contains(h, '课程名称') || h == '课程' || contains(h, '科目')) &&\n      !contains(h, '代码') && !contains(h, '编号')\n    });\n    let title = len(titleCells) > 0 ? trim(titleCells[0]['text']) : '';\n    let timeCells = filter(rowCells, fn(c) { contains(headerOf(c), '考试时间') || contains(headerOf(c), '时间') });\n    let time = len(timeCells) > 0 ? trim(timeCells[0]['text']) : '';\n    let locCells = filter(rowCells, fn(c) { contains(headerOf(c), '地点') || contains(headerOf(c), '考场') || contains(headerOf(c), '教室') });\n    let location = len(locCells) > 0 ? trim(locCells[0]['text']) : '';\n    let seatCells = filter(rowCells, fn(c) { contains(headerOf(c), '座位') || contains(headerOf(c), '座号') });\n    let seat = len(seatCells) > 0 ? trim(seatCells[0]['text']) : '';\n    let typeCells = filter(rowCells, fn(c) { contains(headerOf(c), '类型') || contains(headerOf(c), '考核') });\n    let examType = len(typeCells) > 0 ? trim(typeCells[0]['text']) : '';\n    let noteCells = filter(rowCells, fn(c) { contains(headerOf(c), '备注') });\n    let note = join(filter(map(noteCells, fn(c) { trim(c['text']) }), fn(x) { len(x) > 0 }), ' · ');\n    len(title) > 0 && !contains(title, '考试科目') && !contains(title, '合计') ? [{\n      title: title, time: time, location: location, seat: seat, examType: examType, note: note\n    }] : []\n  }) : []\n})",
+      "rowTitle": "row['title']",
+      "columns": [
+        {
+          "key": "time",
+          "label": "时间",
+          "expr": "row['time']"
+        },
+        {
+          "key": "location",
+          "label": "地点",
+          "expr": "row['location']"
+        },
+        {
+          "key": "seat",
+          "label": "座位号",
+          "expr": "row['seat']"
+        },
+        {
+          "key": "examType",
+          "label": "考试类型",
+          "expr": "row['examType']"
+        },
+        {
+          "key": "note",
+          "label": "备注",
+          "expr": "row['note']"
+        }
+      ],
+      "check": "!contains(body, \"alert('\") && !contains(body, '教学质量评价') && !contains(body, 'txtSecretCode')",
+      "message": "let a = regexFirst(body, \"alert\\\\('([^']+)'\\\\)\", 1); len(a) > 0 ? a : regexFirst(body, '(?:未进行|教学质量评价|请登录|重新登录|无权|异常)[^<\\\\r\\\\n]*', 0)",
+      "error": "教务系统返回异常页面，请稍后重试"
+    },
+    {
+      "id": "credits",
+      "kind": "records",
+      "title": "选修学分查询",
+      "action": "查询学分要求",
+      "request": {
+        "method": "GET",
+        "url": "sBase + '/pyjh.aspx?xh=' + trim(username) + '&xm=' + xmParam + '&gnmkdm=N121607'",
+        "headers": {
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'",
+          "Referer": "sBase + '/xs_main.aspx?xh=' + trim(username)"
+        },
+        "raw": true,
+        "charset": "gbk"
+      },
+      "rows": "flatMap(htmlGrids(body), fn(g) {\n  let cells = g['cells'];\n  let rows = g['rows'];\n  let firstText = len(cells) > 0 ? trim(cells[0]['text']) : '';\n  (contains(firstText, '毕业学分要求') || contains(firstText, '公选课学分要求')) ? flatMap(rows, fn(rc) {\n    let rowCells = filter(rc, fn(c) { len(trim(c['text'])) > 0 });\n    let name = len(rowCells) > 0 ? trim(rowCells[0]['text']) : '';\n    let requiredRaw = len(rowCells) > 1 ? trim(rowCells[1]['text']) : '';\n    let required = regexFirst(requiredRaw, '[0-9]+(?:\\\\.[0-9]+)?', 0);\n    let group = contains(firstText, '公选') ? '公选课学分要求' : '毕业学分要求';\n    len(name) > 0 && !contains(name, '学分要求') && len(required) > 0 ? [{\n      title: name, required: required, group: group\n    }] : []\n  }) : []\n})",
+      "rowTitle": "row['title']",
+      "columns": [
+        {
+          "key": "required",
+          "label": "要求学分",
+          "expr": "row['required']"
+        },
+        {
+          "key": "group",
+          "label": "类别",
+          "expr": "row['group']"
+        }
+      ],
+      "check": "!contains(body, \"alert('\") && !contains(body, '教学质量评价') && !contains(body, 'txtSecretCode')",
+      "message": "let a = regexFirst(body, \"alert\\\\('([^']+)'\\\\)\", 1); len(a) > 0 ? a : regexFirst(body, '(?:未进行|教学质量评价|请登录|重新登录|无权|异常)[^<\\\\r\\\\n]*', 0)",
+      "error": "教务系统返回异常页面，请稍后重试"
+    }
+  ],
+  "defs": {
+    "xmParam": "contains(xm, '%') ? xm : urlEncode(xm, 'gbk')"
+  },
+  "login": {
+    "attempts": 4,
+    "steps": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "trim(baseUrl) + '/default2.aspx'",
+          "headers": {
+            "User-Agent": "'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'"
+          },
+          "raw": true,
+          "charset": "gbk"
+        },
+        "outputs": [
+          [
+            "sBase",
+            "let m = regexFirst(finalUrl, '^(https?://[^/]+/\\([^)]+\\))', 1); len(m) > 0 ? m : trim(baseUrl)"
+          ],
+          [
+            "viewstate",
+            "let a = regexFirst(body, '(?is)<input[^>]*name=\"__VIEWSTATE\"[^>]*value=\"([^\"]*)\"', 1); len(a) > 0 ? a : regexFirst(body, '(?is)<input[^>]*value=\"([^\"]*)\"[^>]*name=\"__VIEWSTATE\"', 1)"
+          ]
+        ]
+      },
+      {
+        "request": {
+          "method": "GET",
+          "url": "sBase + '/CheckCode.aspx'",
+          "headers": {
+            "User-Agent": "'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'",
+            "Referer": "sBase + '/default2.aspx'"
+          },
+          "binary": true
+        },
+        "check": "len(zfCaptcha(body)) == 4",
+        "outputs": [
+          [
+            "captcha",
+            "zfCaptcha(body)"
+          ]
+        ]
+      },
+      {
+        "request": {
+          "method": "POST",
+          "url": "sBase + '/default2.aspx'",
+          "headers": {
+            "User-Agent": "'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'",
+            "Referer": "sBase + '/default2.aspx'"
+          },
+          "raw": true,
+          "charset": "gbk",
+          "body": {
+            "__VIEWSTATE": "viewstate",
+            "txtUserName": "trim(username)",
+            "TextBox2": "trim(password)",
+            "txtSecretCode": "captcha",
+            "RadioButtonList1": "'学生'",
+            "Button1": "''",
+            "lbLanguage": "''",
+            "hidPdrs": "''",
+            "hidsc": "''"
+          }
+        },
+        "outputs": [
+          [
+            "sBase",
+            "let m = regexFirst(finalUrl, '^(https?://[^/]+/\\([^)]+\\))', 1); len(m) > 0 ? m : trim(baseUrl)"
+          ]
+        ]
+      }
+    ],
+    "success": "(contains(finalUrl, 'xs_main.aspx') || contains(body, 'xs_main.aspx')) && !contains(body, 'txtSecretCode')",
+    "error": "自动登录失败：请检查学号、密码和教务地址（验证码会自动重试，若连续失败可稍后再试）",
+    "message": "let a = regexFirst(body, \"alert\\\\(\\\\'([^\\\\']+)\\\\'\\\\)\", 1); len(a) > 0 ? a : regexFirst(body, '(?:密码错误|用户名不存在|验证码错误|验证码不正确|账号已锁定|已锁定)[^<\\\\r\\\\n]*', 0)",
+    "stop": "contains(body, '密码错误') || contains(body, '用户名不存在') || contains(body, '锁定') || contains(body, '禁用')"
+  },
+  "library": {
+    "school_id": "FAFU",
+    "school_name": "福建农林大学",
+    "adapter_id": "FAFU_01",
+    "adapter_name": "福建农林大学FAFU",
+    "asset_js_path": "resources/FAFU/fafu.js",
+    "import_url": "http://jsxyjwgl.fafu.edu.cn/",
+    "maintainer": "Nexio课程表"
+  }
+}

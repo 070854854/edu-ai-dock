@@ -29,9 +29,9 @@
 
 ```
 阶段 A 浏览器侦察登录（10 分钟内）
-   └─ 能自动登录？→ 继续；不能 → 转 Cookie 模式或 library 方案
+   └─ 能自动登录？→ 继续；不能 → 转 Cookie 模式
 阶段 B 抓课表请求与响应（核心，必做）
-   └─ 有现成脚本可复用？→ 方式二（login + library）；否则 → 方式一（timetable）
+   └─ 写 timetable 能力，纯 HTTP 获取与解析
 阶段 C 可选：成绩 / 考试 / 学分
 阶段 D 写 packs/<id>.json + 更新 index.json
 阶段 E 运行 validate_pack.py + 让用户在应用里验收
@@ -168,13 +168,13 @@ python3 validate_pack.py packs/<id>.json
 
 2. 如果当前机器能运行 NexioSchedule 应用，指导用户（或自己操作）：
    - 打开「校园 → 学校登录」，刷新列表并安装新包；
-   - 填账号密码 → 点「测试登录」→ 点课表能力按钮同步；
-   - 若有成绩/考试/学分能力，逐个点击验证。
+   - 填账号密码 → 点「测试登录」→ 到「课表更新」验证课表同步；
+   - 若有成绩/考试/学分能力，到对应页面验证。
    如果不能操作应用，就把上面三步写成验收说明交给用户。
 3. 最终回复必须包含：
    - 新增/修改的文件路径；
    - 学校包 id、已实现的能力（课表/成绩/考试/学分哪些有、哪些跳过）；
-   - 登录方式（自动登录 / Cookie 模式 / library 脚本）和用户需要填的字段；
+   - 登录方式（自动登录 / Cookie 模式）和用户需要填的字段；
    - 校验结果（`validate_pack.py` 通过）和让用户在应用里验收的步骤；
    - 未完成项与原因（如有）。
 
@@ -201,8 +201,7 @@ python3 validate_pack.py packs/<id>.json
    - 仍可做 `timetable` 课表能力。把用户当成已经登录过的浏览器，让其粘贴请求头里的 `Cookie`（这是唯一需要用户动手的地方）。
 2. **密码 JS 加密且看不出明文表单**：同样转 Cookie 模式，不要尝试反混淆加密脚本。
 3. **登录有验证码但没有现成模型**：转 Cookie 模式；若用户明确说已有验证码模型（权重/py 文件），再按 `captcha_models` 协议接入。
-4. **仓库里已有该校课表导入脚本**：可采用第二种课表方案——`login` 配置自动登录（无验证码/有模型时）+ `library` 链接脚本仓库已有适配器；不需要写 `timetable`。没有脚本就不要凭空写 `library`。
-5. **所有接口都在 iframe/复杂 JS 里找不到真实请求**：在页面 HTML/JS 源码里搜索课表数据 JSON（如 `var kb =`），用 `raw: true` 提取；仍不行就停止，向用户说明需要脚本仓库适配，不要浪费大量轮次。
+4. **所有接口都在 iframe/复杂 JS 里找不到真实请求**：在页面 HTML/JS 源码里搜索课表数据 JSON（如 `var kb =`），用 `raw: true` 提取；仍不行就停止，向用户说明无法纯 HTTP 适配，不要浪费大量轮次。
 
 ### 熔断规则（写死执行）
 
@@ -226,7 +225,7 @@ python3 validate_pack.py packs/<id>.json
 - [ ] `python3 validate_pack.py` 通过，0 错误。
 - [ ] 包 `id`、文件名、`index.json` 条目三者一致，`path` 为 `packs/<id>.json`，版本号一致。
 - [ ] `fields` 里 `baseUrl` 有默认值，密码/Cookie 为 `secret`，没有写入任何真实账号密码。
-- [ ] 课表能力已声明（`timetable` 或 `login`+`library`），`totalWeeks`/`term`/`maxSections` 已填。
+- [ ] 课表能力已声明（`timetable` 纯 HTTP），`totalWeeks`/`term`/`maxSections` 已填。
 - [ ] 如果用了验证码，模型在 `captcha_models` 中声明且表达式调用 `captcha(body, '模型名')`。
 - [ ] 成绩/考试/学分的 `id` 分别为 `grades`/`exams`/`credits`，语义键按 `README.md` 第 4.2 节标注。
 - [ ] 最终回复没有出现密码、Cookie 原文或敏感会话信息。

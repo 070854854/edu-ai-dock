@@ -3,9 +3,7 @@
 这里存放 NexioSchedule 的**校园功能包**（JSON 声明式适配器）。应用本身只保留通用引擎：模型解析、表达式求值、HTTP 执行、Cookie 管理、课表归并和通用界面，**不含任何学校专属的接口地址、字段名、签名算法、验证码模型或页面解析代码**。
 
 - 一个功能包对应**一所学校**（或一套教务系统模板），按 `category: "school"` 归类。
-- **课表自动更新是每所学校的必选能力**，有两种实现方式：
-  1. 在功能包里直接写课表接口的获取与解析（`timetable` 能力，纯 HTTP 声明式，推荐）；
-  2. 在功能包里提供教务系统的自动登录（`login`），再通过 `library` 链接到脚本仓库已有的课表导入脚本。
+- **课表自动更新是每所学校的必选能力**：在功能包里声明 `timetable` 能力，用纯 HTTP 声明式请求与解析完成，不链接脚本库脚本，也不依赖 WebView。
 - **成绩查询（`grades`）、考试安排（`exams`）、学分要求（`credits`）三项为可选能力**，按学校支持情况声明；不写不影响课表同步。
 - 适配新学校只需新增/修改 JSON 并更新索引，**不需要改应用代码，也不需要发版**。
 
@@ -58,7 +56,7 @@ campus-packs/
 | `packs[].version` | 是 | 版本号，更新包内容时递增 |
 | `packs[].maintainer` | 否 | 维护者 |
 | `packs[].category` | 否 | `school`（默认）或 `tool`，对应登录方式页的分类标签 |
-| `packs[].capabilities` | 否 | 能力摘要列表，每项 `{ "id", "title" }`，用于列表展示；只引用 `library` 的学校包可以留空 |
+| `packs[].capabilities` | 否 | 能力摘要列表，每项 `{ "id", "title" }` |
 | `packs[].path` | 是 | 必须为 `packs/<id>.json` |
 
 ## 2. 功能包清单 `packs/<id>.json`
@@ -79,8 +77,7 @@ campus-packs/
 | `login` | 否 | 自动登录流程（支持验证码、重试），详见 2.4 |
 | `defs` | 否 | 包内可复用函数：`{ "函数名": "表达式" }`，在任意表达式里按名字调用，如 `"defs": { "clean": "fn(s) { trim(stripTags(s)) }" }` |
 | `captcha_models` | 否 | 验证码识别模型，详见 2.5 |
-| `capabilities` | 是* | 能力列表，详见第 3、4 节。*只声明 `library` 的学校包可以为空 |
-| `library` | 否 | 引用脚本库里的课表导入脚本，详见第 5 节 |
+| `capabilities` | 是 | 能力列表，至少包含一个 `timetable` 能力，详见第 3、4 节 |
 
 > 展示文案（`name` / `description` / 能力 `title` / `action` / 字段 `label` / `group` / 列 `label` / `error`）既可写纯字符串，也可写多语言对象，如 `{ "zh-CN": "学号", "en": "Student ID" }`；缺省回退到 `zh-CN`，再回退到第一个非空值。
 
@@ -246,14 +243,9 @@ campus-packs/
 
 ## 3. 必选能力：课表自动更新（`timetable`）
 
-每所学校的包必须提供课表自动更新能力，两种做法二选一：
+每所学校的包必须提供课表自动更新能力：在 `capabilities` 里声明 `kind: "timetable"`，用表达式写出课表请求、周次/学期信息和每行课程的字段映射。应用按周或整学期直接请求并归并课程，全程纯 HTTP，不需要 WebView，包本身是自包含的。
 
-1. **在功能包里写获取与解析（声明式 `timetable` 能力，推荐）**
-   在 `capabilities` 里声明 `kind: "timetable"`：用表达式写出课表请求、周次/学期信息和每行课程的字段映射。应用按周或整学期直接请求并归并课程，全程不需要 WebView，包本身是自包含的。
-2. **在功能包里做自动登录 + 链接仓库已有脚本（`login` + `library`）**
-   如果学校已经有现成的课表导入脚本，不必重复写解析：在功能包里用 `login` 配置自动登录教务系统（账号密码、验证码模型、Cookie 等，见 2.4 / 2.5），再用 `library` 指向脚本仓库里已有的课表脚本。应用负责自动登录并选中该脚本导入课表，登录会话沿用功能包的配置。
-
-> 两种方式也可以同时声明：有 `timetable` 能力时优先走接口同步；`library` 作为 WebView 脚本来源保留。只写 `library` 而不写 `timetable` 的学校包，`capabilities` 可以为空数组或省略。
+功能包**不再支持**链接脚本仓库的课表脚本（`library` 字段已移除）；自动更新课表只能通过 `timetable` 能力实现。
 
 ### 3.1 `timetable` 能力字段
 
@@ -343,11 +335,9 @@ campus-packs/
 
 | 能力 | `id` | 作用 | 用到的列语义键 |
 |---|---|---|---|
-| 成绩查询 | `grades` | 包详情页按钮 + 成绩页；参与学分进度计算 | `score`、`credits`、`term`、`type`/`category` |
-| 考试安排 | `exams` | 包详情页按钮 + 考试页；可同步为考试日程 | `time`/`examTime`、`location`/`place`、`seat`、`examName`/`examType`/`examSubject`、`note`/`remark` |
+| 成绩查询 | `grades` | 成绩页；参与学分进度计算 | `score`、`credits`、`term`、`type`/`category` |
+| 考试安排 | `exams` | 考试页；可同步为考试日程 | `time`、`location`、`seat`、`examName`、`note` |
 | 学分要求 | `credits` | 学分要求进度（需同时有 `grades`） | `required`、`group`、`match` |
-
-> 除这三个已知 `id` 外，任何其他 `id`（如 `classrooms`、`evaluations`）也会出现在包详情页，点击后用通用记录页按 `rowTitle` 与 `columns` 展示，支持刷新和报错。
 
 ### 4.1 `records` 能力字段
 
@@ -386,7 +376,7 @@ campus-packs/
 | `action` | 否 | 按钮文案，缺省同 `title` |
 | `request` | 是 | 通用请求规格 |
 | `rows` | 是 | 表达式：响应体 → 原始行数组（常用 `largestRows(body)` 或 `body['rows']`） |
-| `rowTitle` | 是 | 表达式：一行 → 标题文本（旧包把表达式写在 `title` 里仍兼容） |
+| `rowTitle` | 是 | 表达式：一行 → 标题文本 |
 | `columns` | 是 | 列数组，每项 `{ "label"?, "expr", "key"? }`；`expr` 从 `row` 取值，空值自动省略；`key` 为语义键，见 4.2 |
 | `prepare` | 否 | 该能力专属预请求步骤（如先取 `__VIEWSTATE` 再 POST），结构同 2.3 |
 | `check` | 否 | 响应是否为正常页面；为假时用 `message` 抛错，避免把教务提示页当成「暂无数据」 |
@@ -405,47 +395,16 @@ campus-packs/
 | grades | `credits` | 学分 |
 | grades | `term` | 学期（可选；省略时从详情行「学期/学年学期/Term」解析） |
 | grades | `type` / `category` | 课程性质 / 课程归属（用于学分要求匹配） |
-| exams | `time`（或 `examTime`） | 考试时间，如 `2026-01-10 09:00` |
-| exams | `location`（或 `place`） | 考试地点 |
+| exams | `time` | 考试时间，如 `2026-01-10 09:00` |
+| exams | `location` | 考试地点 |
 | exams | `seat` | 座位号 |
-| exams | `examName`（兼容 `examType`、`examSubject`） | 考试名称/类型，会写进日程备注 |
-| exams | `note`（或 `remark`） | 备注 |
+| exams | `examName` | 考试名称/类型，会写进日程备注 |
+| exams | `note` | 备注 |
 | credits | `required` | 要求学分 |
 | credits | `group` | 要求分组（可省略，默认「毕业学分要求」；总览优先展示「毕业学分要求」，其次「公选课学分要求」，其他分组展示第一组） |
 | credits | `match` | 与成绩哪一列匹配：`type` / `category` / `title`；省略时分组含「公选」按 `category`，否则按 `type` |
 
-## 5. 自动登录 + 链接已有脚本 `library`（学校专属）
-
-这是课表自动更新的第二种实现方式：功能包负责**自动登录教务系统**（`login`，带验证码时配 `captcha_models`），课表解析复用脚本仓库里已有的课表导入脚本，通过 `library` 链接。此时不需要写 `timetable` 能力。
-
-`login` 的写法见 2.4（账号密码、验证码等都在这里配置）；同一个包顶层再加：
-
-```json
-"library": {
-  "school_id": "demo",
-  "school_name": "示例大学",
-  "adapter_id": "DEMO_01",
-  "adapter_name": "示例大学教务课表",
-  "asset_js_path": "resources/demo/demo.js",
-  "import_url": "https://jw.example.edu.cn",
-  "maintainer": "Nexio课程表"
-}
-```
-
-`library` 字段：
-
-| 字段 | 必填 | 说明 |
-|---|---|---|
-| `school_id` | 是 | 脚本库里的学校 id |
-| `adapter_id` | 是 | 脚本库里的适配器 id |
-| `school_name` / `adapter_name` | 否 | 展示名称 |
-| `asset_js_path` | 否 | 脚本在脚本库仓库里的路径 |
-| `import_url` | 否 | 课表更新页 WebView 打开的教务入口地址 |
-| `maintainer` | 否 | 同校有多个适配器时按贡献者精确选择 |
-
-应用行为：安装学校包后自动从脚本库下载对应脚本并选中为课表更新来源；登录成功后，「更新」页在 WebView 里加载教务入口并自动执行该脚本，自动应答弹窗（alert 确认、prompt 用默认值、单选按默认项），目标课表默认当前课表。引用脚本库的包仍可声明 `grades`/`exams`/`credits` 等接口能力。
-
-## 6. 表达式语言
+## 5. 表达式语言
 
 请求参数、响应提取、列与行映射都用同一套 JS 子集表达式，无副作用，有步数与嵌套深度上限。
 
@@ -462,21 +421,19 @@ campus-packs/
   - 教务/编码：`largestRows(body)`（取最大对象数组，并列时优先字段最扁平的一组）`sections(parts, range)` `weekRanges(text)`（解析 `1-8,10周`、`1-16(周)`、`1-15单,2-16双` 等为周次数组）`md5(text)` `base36(intOrNumericString)` `urlEncode(text[, charset])` `toMap(list)` `today()`（本地时区 `YYYY-MM-DD`）
   - 验证码：`captcha(imageBytes, modelName)`，使用本包 `captcha_models` 中声明的模型
 
-## 7. 开发与提交流程
+## 6. 开发与提交流程
 
 1. **抓包/看页面**：确认学校教务的登录方式（Cookie 直连、账号密码表单、是否验证码）、课表接口（按周还是整学期一次返回）以及成绩/考试/学分页面结构。
 2. **新建 `packs/<id>.json`**：
    - 顶层写 `protocol_version: 2`、`id`、`name`、`version`、`maintainer`、`category: "school"`、`description`；
    - `fields` 声明账号配置项（`baseUrl`、`username`、`password`/`cookie` 等）；
    - 需要自动登录时写 `login`（带验证码时加 `captcha_models`），需要取 token/当前学期时写 `prepare`；
-   - 写必选的课表能力（二选一）：
-     - 方式一：`timetable`（`request`、`totalWeeks`、`term`、`maxSections`、`days` 或 `rows`、`row`），自己写获取与解析；
-     - 方式二：`login` 自动登录 + `library` 链接脚本仓库已有的课表导入脚本；
+   - 写必选的课表能力 `timetable`（`request`、`totalWeeks`、`term`、`maxSections`、`days` 或 `rows`、`row`），自己写获取与解析；
    - 按需追加 `grades`、`exams`、`credits` 记录能力，给关键列标上语义键（`score`、`credits`、`time` 等）。
 3. **更新 `index.json`**：在 `packs` 数组追加摘要条目，`path` 必须是 `packs/<id>.json`。
 4. **自测**：
    - 用应用「校园 → 学校登录 → 刷新列表」下载并安装包；
-   - 在包详情页「测试登录」，再逐个点击能力按钮验证课表同步、成绩/考试/学分结果；
+   - 在包详情页「测试登录」，再到课表更新、成绩、考试等页面验证同步结果；
    - 贡献到应用仓库时可设置 `CAMPUS_PACKS_DIR=本目录` 运行真实包验收测试：
      `./gradlew :core:jvmTest --tests "com.haooz.chedule.data.campus.*"`。
 5. **提交**：推送 JSON 到功能包仓库即可；应用无需发版，用户刷新列表后拿到新版本。

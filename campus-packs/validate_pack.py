@@ -101,6 +101,8 @@ class Checker:
         self.check_request(cap.get("request"), where)
         if "startDate" in cap and not is_nonempty_str(cap.get("startDate")):
             self.err(f"{where}.startDate 必须是非空表达式字符串（可选，输出 YYYY-MM-DD）")
+        if "timeSlots" in cap and not is_nonempty_str(cap.get("timeSlots")):
+            self.err(f"{where}.timeSlots 必须是非空表达式字符串（可选，输出作息时间列表）")
         for k in ("totalWeeks", "term", "maxSections"):
             self.req_expr(cap, k, where)
         days = cap.get("days")
@@ -259,13 +261,14 @@ class Checker:
 
         self.check_steps(d.get("prepare"), "prepare", require_effect=True)
 
+        if "library" in d:
+            self.err("已不支持 library：请删除该字段并改用 timetable 能力纯 HTTP 实现课表同步")
         caps = d.get("capabilities", [])
         if not isinstance(caps, list):
             self.err("capabilities 必须是数组")
             caps = []
-        lib = d.get("library")
-        if not caps and lib is None:
-            self.err("功能包未声明能力（capabilities 为空且没有 library）")
+        if not caps:
+            self.err("功能包未声明能力（capabilities 不能为空）")
         seen_ids = set()
         has_timetable = False
         for i, cap in enumerate(caps):
@@ -288,19 +291,8 @@ class Checker:
             else:
                 self.err(f"{w} 不支持的 kind：{kind!r}（只能是 timetable 或 records）")
 
-        if lib is not None:
-            if not isinstance(lib, dict):
-                self.err("library 必须是对象")
-            else:
-                for k in ("school_id", "adapter_id"):
-                    if not is_nonempty_str(lib.get(k)):
-                        self.err(f"library 缺少 {k}")
-        if not has_timetable and lib is None:
-            self.err("缺少课表自动更新能力：需要 timetable 能力，或 library 链接已有课表脚本")
-
-        # 校园包必选能力提醒
-        if category == "school" and not has_timetable and lib is None:
-            self.err("学校包必须提供课表自动更新能力")
+        if not has_timetable:
+            self.err("缺少课表自动更新能力：必须声明 timetable 能力（纯 HTTP 直连）")
 
 
 def check_index(path: Path, pack_dir: Path, errors, warnings):

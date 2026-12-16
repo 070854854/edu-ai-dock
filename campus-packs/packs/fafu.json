@@ -2,10 +2,10 @@
   "protocol_version": 2,
   "id": "fafu",
   "name": "福建农林大学本科教务",
-  "version": "2.4.3",
+  "version": "2.6.1",
   "maintainer": "NexioSchedule",
   "category": "school",
-  "description": "福建农林大学本科教务专属适配，支持成绩、考试安排、选修学分查询与课表自动更新。",
+  "description": "福建农林大学本科教务专属适配，支持成绩、考试安排、选修学分查询与 HTTP 直连课表同步（含作息时间）。",
   "fields": [
     {
       "key": "username",
@@ -26,6 +26,13 @@
       "required": true,
       "default": "http://jwgl.fafu.edu.cn",
       "label": "教务地址",
+      "group": "教务设置"
+    },
+    {
+      "key": "weeks",
+      "required": false,
+      "default": "25",
+      "label": "总周数",
       "group": "教务设置"
     }
   ],
@@ -52,6 +59,40 @@
     }
   ],
   "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": "学期课表",
+      "action": "同步课表",
+      "request": {
+        "method": "GET",
+        "url": "sBase + '/xskbcx.aspx?xh=' + trim(username) + '&xm=' + xmParam + '&gnmkdm=N121603'",
+        "headers": {
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'",
+          "Referer": "sBase + '/xs_main.aspx?xh=' + trim(username)"
+        },
+        "raw": true,
+        "charset": "gbk"
+      },
+      "once": true,
+      "probe": false,
+      "totalWeeks": "int(weeks)",
+      "term": "'当前学期'",
+      "maxSections": "14",
+      "rows": "let cells = htmlGrid(body);\nlet dayCols = flatMap(cells, fn(c) {\n  let d = regexFirst(trim(c['text']), '^(?:星期|周)([一二三四五六日天])$', 1);\n  len(d) > 0 ? [{ row: c['row'], col: c['col'], day: indexOf('一二三四五六日', replace(d, '天', '日')) + 1 }] : []\n});\nlet headerRow = len(dayCols) > 0 ? dayCols[0]['row'] : -1;\nflatMap(cells, fn(c) {\n  let matched = filter(dayCols, fn(d) { d['row'] == headerRow && d['col'] == c['col'] });\n  let day = len(matched) > 0 ? int(matched[0]['day']) : 0;\n  let cellHtml = c['html'];\n  let kb = regexAll(cellHtml, '(?is)<div[^>]*class=\"[^\"]*kbcontent[^\"]*\"[^>]*>([\\s\\S]*?)</div>', 1);\n  let blocks = len(kb) > 0 ? kb : split(regexReplace(cellHtml, '(?i)<hr[^>]*>', '@@@'), '@@@');\n  let labels = join(map(filter(cells, fn(x) { x['row'] == c['row'] && x['col'] < c['col'] }), fn(x) { x['text'] }), ' ');\n  let leftRaw = regexFirst(labels, '([0-9]{1,2}\\s*[-—~,，]\\s*[0-9]{1,2})', 1);\n  let leftSpans = len(leftRaw) > 0 ? sections('', replace(leftRaw, '—', '-')) : (contains(labels, '一二') ? [1, 2] : contains(labels, '三四') ? [3, 4] : contains(labels, '五六') ? [5, 6] : contains(labels, '七八') ? [7, 8] : contains(labels, '九十') ? [9, 10] : sections('', ''));\n  day > 0 && c['row'] > headerRow && len(trim(c['text'])) > 0 ? flatMap(blocks, fn(block) {\n    let withBr = regexReplace(block, '(?i)<br\\s*/?>', '\\n');\n    let lines = filter(map(split(withBr, '\\n'), fn(l) { trim(stripTags(l)) }), fn(l) { len(l) > 0 });\n    let plain = join(lines, '\\n');\n    let name = len(lines) > 0 ? lines[0] : '';\n    let timeLine = regexFirst(plain, '(?m)^.*周.*$', 0);\n    let weekText = regexFirst(timeLine, '([0-9]+(?:\\s*[-—~]\\s*[0-9]+)?(?:\\s*周)?(?:\\s*[（(](?:单|双|单周|双周|周|全部)?[）)])?(?:\\s*[,，、]\\s*[0-9]+(?:\\s*[-—~]\\s*[0-9]+)?(?:\\s*周)?(?:\\s*[（(](?:单|双|单周|双周|周|全部)?[）)])?)*)', 1);\n    let weeks = weekRanges(weekText);\n    let secRaw = regexFirst(timeLine, '\\[?\\s*([0-9]{1,2}(?:\\s*[-—~,，]\\s*[0-9]{1,2})*)\\s*(?:小节\\s*)?节', 1);\n    let spans = len(secRaw) > 0 ? sections('', replace(secRaw, '—', '-')) : leftSpans;\n    let rest = len(timeLine) > 0 ? substring(plain, indexOf(plain, timeLine) + len(timeLine)) : '';\n    let after = filter(map(split(rest, '\\n'), fn(l) { trim(l) }), fn(l) { len(l) > 0 });\n    let teacherLabel = regexFirst(plain, '(?:老师|教师)[:：]\\s*([^\\n;；]+)', 1);\n    let roomLabel = regexFirst(plain, '(?:地点|教室|上课地点)[:：]\\s*([^\\n;；]+)', 1);\n    let teacher = len(teacherLabel) > 0 ? trim(teacherLabel) : (len(after) > 0 ? trim(after[0]) : '');\n    let room = len(roomLabel) > 0 ? trim(roomLabel) : (len(after) > 1 ? trim(after[1]) : '');\n    len(name) > 0 && len(weeks) > 0 && len(spans) == 2 ? [{\n      name: name, teacher: teacher, room: room, day: day,\n      startSection: int(spans[0]), endSection: int(spans[1]), weeks: weeks\n    }] : []\n  }) : []\n})",
+      "row": {
+        "name": "pick(row, ['name'])",
+        "code": "''",
+        "group": "''",
+        "teacher": "pick(row, ['teacher'])",
+        "room": "pick(row, ['room'])",
+        "sections": "[int(pick(row, ['startSection'])), int(pick(row, ['endSection']))]",
+        "note": "''",
+        "day": "int(pick(row, ['day']))",
+        "weeks": "row['weeks']"
+      },
+      "timeSlots": "[\"08:00-08:45\", \"08:50-09:35\", \"09:55-10:40\", \"10:45-11:30\", \"11:35-12:20\", \"14:00-14:45\", \"14:50-15:35\", \"15:50-16:35\", \"16:40-17:25\", \"18:25-19:10\", \"19:15-20:00\", \"20:05-20:50\"]"
+    },
     {
       "id": "grades",
       "kind": "records",
@@ -193,7 +234,7 @@
           "expr": "row['seat']"
         },
         {
-          "key": "examType",
+          "key": "examName",
           "label": "考试类型",
           "expr": "row['examType']"
         },
@@ -332,14 +373,5 @@
     "error": "自动登录失败：请检查学号、密码和教务地址（验证码会自动重试，若连续失败可稍后再试）",
     "message": "let a = regexFirst(body, \"alert\\\\(\\\\'([^\\\\']+)\\\\'\\\\)\", 1); len(a) > 0 ? a : regexFirst(body, '(?:密码错误|用户名不存在|验证码错误|验证码不正确|账号已锁定|已锁定)[^<\\\\r\\\\n]*', 0)",
     "stop": "contains(body, '密码错误') || contains(body, '用户名不存在') || contains(body, '锁定') || contains(body, '禁用')"
-  },
-  "library": {
-    "school_id": "FAFU",
-    "school_name": "福建农林大学",
-    "adapter_id": "FAFU_01",
-    "adapter_name": "福建农林大学FAFU",
-    "asset_js_path": "resources/FAFU/fafu.js",
-    "import_url": "http://jwgl.fafu.edu.cn/",
-    "maintainer": "Nexio课程表"
   }
 }

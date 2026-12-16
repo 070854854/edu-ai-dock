@@ -1,0 +1,264 @@
+{
+  "protocol_version": 2,
+  "id": "swu",
+  "name": "西南大学融合门户（微查）",
+  "description": "西南大学新版办事大厅「微查」纯 HTTP 直连：在浏览器登录融合门户并打开「微查 → 课表查询」后复制 Cookie，即可自动同步学期课表（按周请求），并查询成绩与考试安排。",
+  "version": "1.0.2",
+  "maintainer": "NexioSchedule",
+  "category": "school",
+  "fields": [
+    {
+      "key": "cookie",
+      "kind": "secret",
+      "required": true,
+      "label": "Cookie",
+      "group": "账号配置"
+    },
+    {
+      "key": "baseUrl",
+      "kind": "url",
+      "required": true,
+      "default": "https://ywtb.swu.edu.cn",
+      "label": "办事大厅地址",
+      "group": "门户设置"
+    },
+    {
+      "key": "semester",
+      "kind": "text",
+      "required": false,
+      "default": "",
+      "label": "学期(可留空/2026-2027_1)",
+      "group": "门户设置"
+    }
+  ],
+  "defs": {
+    "selectedSemesterCode": "let want = trim(str(semester)); let list = body['content']['list']; let hit = filter(list, fn(x) { str(x['code']) == want || str(x['label']) == want }); let cur = filter(list, fn(x) { str(x['isCurrent']) == 'YES' }); len(want) > 0 ? (len(hit) > 0 ? str(hit[0]['code']) : want) : (len(cur) > 0 ? str(cur[0]['code']) : str(list[0]['code']))",
+    "selectedSemesterLabel": "let list = body['content']['list']; let hit = filter(list, fn(x) { str(x['code']) == str(semesterCode) }); len(hit) > 0 ? str(hit[0]['label']) : str(semesterCode)"
+  },
+  "prepare": [
+    {
+      "request": {
+        "method": "GET",
+        "url": "trim(baseUrl) + '/new-light-app/basic/academicSemesterList'",
+        "headers": {
+          "Cookie": "trim(cookie)"
+        }
+      },
+      "check": "str(body['code']) == '40001' && len(body['content']) > 0 && len(body['content']['list']) > 0",
+      "message": "str(body['message'])",
+      "error": "登录状态已失效：请重新登录西南大学融合门户并打开「微查 → 课表查询」后，复制新的 Cookie",
+      "outputs": [
+        [
+          "semesterCode",
+          "selectedSemesterCode"
+        ],
+        [
+          "semesterLabel",
+          "selectedSemesterLabel"
+        ]
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "trim(baseUrl) + '/new-light-app/basic/weekInfo'",
+        "headers": {
+          "Cookie": "trim(cookie)"
+        },
+        "body": [
+          [
+            "academicSemesterCode",
+            "str(semesterCode)"
+          ]
+        ]
+      },
+      "check": "str(body['code']) == '40001' && len(body['content']) > 0 && int(body['content']['totalWeeks']) > 0",
+      "message": "str(body['message'])",
+      "error": "未找到该学期的周历：请检查「学期」是否填写正确（留空则使用当前学期）",
+      "outputs": [
+        [
+          "totalWeeks",
+          "int(body['content']['totalWeeks'])"
+        ],
+        [
+          "semesterStartDate",
+          "str(body['content']['startDate'])"
+        ]
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": "学期课表",
+      "action": "同步学期课表",
+      "request": {
+        "method": "GET",
+        "url": "trim(baseUrl) + '/new-light-app/schedule/query'",
+        "headers": {
+          "Cookie": "trim(cookie)"
+        },
+        "body": [
+          [
+            "academicSemesterCode",
+            "str(semesterCode)"
+          ],
+          [
+            "weekNo",
+            "str(week)"
+          ]
+        ]
+      },
+      "once": false,
+      "probe": false,
+      "totalWeeks": "int(totalWeeks)",
+      "weekNumber": "int(body['content']['weekNo'])",
+      "term": "str(body['content']['academicSemesterCode'])",
+      "maxSections": "14",
+      "rows": "body['content']['list']",
+      "row": {
+        "day": "int(row['dayOfWeek'])",
+        "name": "trim(str(row['courseName']))",
+        "code": "str(row['courseSelectCode'])",
+        "group": "trim(str(row['teachingClassName']))",
+        "teacher": "trim(str(row['teacherName']))",
+        "room": "trim(str(row['classroomName']))",
+        "sections": "sections(str(row['startPeriod']) + '-' + str(row['endPeriod']), '')",
+        "note": "''"
+      },
+      "startDate": "trim(str(semesterStartDate))"
+    },
+    {
+      "id": "grades",
+      "kind": "records",
+      "title": "成绩查询",
+      "action": "查询成绩",
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/new-light-app/stuScore/pageList'",
+        "contentType": "application/json;charset=UTF-8",
+        "headers": {
+          "Cookie": "trim(cookie)"
+        },
+        "body": [
+          [
+            "pageNum",
+            "1"
+          ],
+          [
+            "pageSize",
+            "500"
+          ]
+        ]
+      },
+      "check": "str(body['code']) == '40001'",
+      "message": "str(body['message'])",
+      "error": "成绩查询失败：请重新登录融合门户后复制新的 Cookie",
+      "rows": "body['content']['list']",
+      "rowTitle": "str(row['courseName'])",
+      "columns": [
+        {
+          "label": "学期",
+          "expr": "str(row['academicSemesterName'])",
+          "key": "term"
+        },
+        {
+          "label": "课程代码",
+          "expr": "str(row['courseCode'])"
+        },
+        {
+          "label": "成绩",
+          "expr": "str(pick(row, ['scoreDisplay', 'score']))",
+          "key": "score"
+        },
+        {
+          "label": "学分",
+          "expr": "str(row['credit'])",
+          "key": "credits"
+        },
+        {
+          "label": "绩点",
+          "expr": "str(row['gradePoint'])",
+          "key": "gpa"
+        },
+        {
+          "label": "课程类别",
+          "expr": "str(row['courseCategoryName'])",
+          "key": "type"
+        },
+        {
+          "label": "考核性质",
+          "expr": "str(row['scoreNatureName'])"
+        },
+        {
+          "label": "教学班",
+          "expr": "str(row['teachingClassName'])"
+        },
+        {
+          "label": "教师",
+          "expr": "str(row['teacherName'])"
+        }
+      ]
+    },
+    {
+      "id": "exams",
+      "kind": "records",
+      "title": "考试安排",
+      "action": "查询考试安排",
+      "request": {
+        "method": "POST",
+        "url": "trim(baseUrl) + '/new-light-app/exam/pageList'",
+        "contentType": "application/json;charset=UTF-8",
+        "headers": {
+          "Cookie": "trim(cookie)"
+        },
+        "body": [
+          [
+            "pageNum",
+            "1"
+          ],
+          [
+            "pageSize",
+            "500"
+          ]
+        ]
+      },
+      "check": "str(body['code']) == '40001'",
+      "message": "str(body['message'])",
+      "error": "考试安排查询失败：请重新登录融合门户后复制新的 Cookie",
+      "rows": "body['content']",
+      "rowTitle": "str(row['courseName'])",
+      "columns": [
+        {
+          "label": "学期",
+          "expr": "str(row['academicSemesterName'])",
+          "key": "term"
+        },
+        {
+          "label": "考试时间",
+          "expr": "let s = str(row['startTime']); let e = str(row['endTime']); (len(s) >= 16 && len(e) >= 16) ? replace(substring(s, 0, 16), 'T', ' ') + '-' + substring(e, 11, 16) : s",
+          "key": "time"
+        },
+        {
+          "label": "考试地点",
+          "expr": "let b = trim(str(row['buildingName'])); let r = trim(str(row['roomName'])); b != '' && r != '' ? b + ' ' + r : (b != '' ? b : r)",
+          "key": "location"
+        },
+        {
+          "label": "考试类型",
+          "expr": "str(row['examTypeName'])",
+          "key": "examName"
+        },
+        {
+          "label": "课程代码",
+          "expr": "str(row['courseCode'])"
+        },
+        {
+          "label": "状态",
+          "expr": "let st = str(row['examStatus']); st == 'done' ? '已结束' : (st == 'pending' ? '待考' : st)"
+        }
+      ]
+    }
+  ]
+}

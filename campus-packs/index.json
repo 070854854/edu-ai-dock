@@ -241,6 +241,29 @@
         }
       ],
       "path": "packs/fafu_jsxy.json"
+    },
+    {
+      "id": "swu",
+      "name": "西南大学融合门户（微查）",
+      "description": "西南大学新版办事大厅「微查」纯 HTTP 直连：登录后复制 Cookie，即可同步学期课表、查询成绩与考试安排。",
+      "version": "1.0.2",
+      "maintainer": "NexioSchedule",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "成绩查询"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        }
+      ],
+      "path": "packs/swu.json"
     }
   ]
 }

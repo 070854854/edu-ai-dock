@@ -2,10 +2,10 @@
   "protocol_version": 2,
   "id": "jinzhi",
   "name": "金智新教务（neweas）",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "maintainer": "NexioSchedule",
   "category": "tool",
-  "description": "金智新教务（neweas）纯 HTTP 直连：在教务网页登录后从浏览器请求头复制 X-Token，即可同步课表、成绩与考试。",
+  "description": "金智新教务（neweas）适配：登录教务网页后复制请求头中的 X-Token 填入，可同步课表、查询成绩与考试安排。",
   "fields": [
     {
       "key": "token",

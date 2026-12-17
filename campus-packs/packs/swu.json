@@ -3,7 +3,7 @@
   "id": "swu",
   "name": "西南大学融合门户",
   "description": "登录新版办事大厅 → 微查 → 课表查询（选择学期）→ 点右下角「导入」自动填入 Cookie",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "maintainer": "NexioSchedule",
   "category": "school",
   "fields": [
@@ -32,8 +32,7 @@
     }
   ],
   "defs": {
-    "selectedSemesterCode": "let want = trim(str(semester)); let list = body['content']['list']; let hit = filter(list, fn(x) { str(x['code']) == want || str(x['label']) == want }); let cur = filter(list, fn(x) { str(x['isCurrent']) == 'YES' }); len(want) > 0 ? (len(hit) > 0 ? str(hit[0]['code']) : want) : (len(cur) > 0 ? str(cur[0]['code']) : str(list[0]['code']))",
-    "selectedSemesterLabel": "let list = body['content']['list']; let hit = filter(list, fn(x) { str(x['code']) == str(semesterCode) }); len(hit) > 0 ? str(hit[0]['label']) : str(semesterCode)"
+    "selectedSemesterCode": "let want = trim(str(semester)); let list = body['content']['list']; let hit = filter(list, fn(x) { str(x['code']) == want || replace(str(x['label']), ' ', '') == replace(want, ' ', '') }); let cur = filter(list, fn(x) { str(x['isCurrent']) == 'YES' }); len(want) > 0 ? (len(hit) > 0 ? str(hit[0]['code']) : want) : (len(cur) > 0 ? str(cur[0]['code']) : str(list[0]['code']))"
   },
   "prepare": [
     {
@@ -51,10 +50,6 @@
         [
           "semesterCode",
           "selectedSemesterCode"
-        ],
-        [
-          "semesterLabel",
-          "selectedSemesterLabel"
         ]
       ]
     },
@@ -72,7 +67,7 @@
           ]
         ]
       },
-      "check": "str(body['code']) == '40001' && len(body['content']) > 0 && int(body['content']['totalWeeks']) > 0",
+      "check": "str(body['code']) == '40001' && len(body['content']) > 0 && int(body['content']['totalWeeks']) > 0 && regexFirst(str(body['content']['startDate']), '^\\d{4}-\\d{2}-\\d{2}$', 0) != ''",
       "message": "str(body['message'])",
       "error": "未找到该学期的周历：请检查「学期」是否填写正确（留空则使用当前学期）",
       "outputs": [
@@ -100,11 +95,11 @@
       "outputs": [
         [
           "swuTimeSlots",
-          "map(body['content']['list'], fn(x) { { number: int(x['periodNo']), start: substring(str(x['startTime']), 0, 5), end: substring(str(x['endTime']), 0, 5) } })"
+          "let ok = filter(body['content']['list'], fn(x) { int(x['periodNo']) > 0 && len(regexFirst(str(x['startTime']), '\\d{1,2}:\\d{2}', 0)) > 0 && len(regexFirst(str(x['endTime']), '\\d{1,2}:\\d{2}', 0)) > 0 }); map(ok, fn(x) { { number: int(x['periodNo']), start: padStart(regexFirst(str(x['startTime']), '(\\d{1,2}:\\d{2})', 1), 5, '0'), end: padStart(regexFirst(str(x['endTime']), '(\\d{1,2}:\\d{2})', 1), 5, '0') } })"
         ],
         [
           "swuPeriodCount",
-          "len(body['content']['list'])"
+          "len(swuTimeSlots)"
         ]
       ]
     }

@@ -2,8 +2,8 @@
   "protocol_version": 2,
   "id": "qiangzhi",
   "name": "强智教务（智校园接口）",
-  "description": "强智教务 App 开放接口纯 HTTP 直连：账号取 token 后同步学期课表、查询成绩、考试与空教室。接口地址填教务域名的 /app.do（部分 ASPX 版本为 /app/app.ashx）。",
-  "version": "1.2.0",
+  "description": "强智教务（智校园）适配：填写学号、密码和接口地址后，可同步课表、查询成绩、考试安排与空教室。",
+  "version": "1.2.1",
   "maintainer": "NexioSchedule",
   "category": "tool",
   "fields": [

@@ -2,8 +2,8 @@
   "protocol_version": 2,
   "id": "chaoxing",
   "name": "超星智慧教务",
-  "description": "超星智慧教务（/admin）纯 HTTP 直连：填写网页登录后的 Cookie 后同步学期课表、查询成绩与考试安排。",
-  "version": "1.0.0",
+  "description": "超星智慧教务适配：登录教务网页后复制 Cookie 填入，可同步课表、查询成绩与考试安排。",
+  "version": "1.0.1",
   "maintainer": "NexioSchedule",
   "category": "tool",
   "fields": [

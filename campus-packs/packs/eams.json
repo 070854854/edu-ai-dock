@@ -2,10 +2,10 @@
   "protocol_version": 2,
   "id": "eams",
   "name": "树维教务（EAMS）",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "maintainer": "NexioSchedule",
   "category": "tool",
-  "description": "树维 / 金智 EAMS 教务（courseTableForStd.action）纯 HTTP 直连：填写网页登录后的 Cookie 后，解析课表页内嵌课表脚本并展开整学期课表。",
+  "description": "树维 / 金智 EAMS 教务适配：登录教务网页后复制 Cookie 填入，可同步整学期课表。",
   "fields": [
     {
       "key": "cookie",

@@ -2,10 +2,10 @@
   "protocol_version": 2,
   "id": "zf_old",
   "name": "正方教务（旧版 asp.net）",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "maintainer": "NexioSchedule",
   "category": "tool",
-  "description": "旧版正方教务（xskbcx.aspx）纯 HTTP 直连：粘贴网页登录后的 Cookie 并填写学号，从课表页 HTML 表格解析学期课表（默认当前学期）。",
+  "description": "旧版正方教务适配：登录教务网页后复制 Cookie 并填写学号，可同步学期课表（默认当前学期）。",
   "fields": [
     {
       "key": "username",

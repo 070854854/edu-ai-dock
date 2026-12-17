@@ -2,8 +2,8 @@
   "protocol_version": 2,
   "id": "jsxsd",
   "name": "旧强智教务（jsxsd）",
-  "description": "旧版强智教务（/jsxsd）纯 HTTP 直连：粘贴网页登录后的 Cookie 后，从课表页 HTML 解析学期课表。",
-  "version": "1.1.0",
+  "description": "旧版强智教务（jsxsd）适配：登录教务网页后复制 Cookie 填入，可同步学期课表。",
+  "version": "1.1.1",
   "maintainer": "NexioSchedule",
   "category": "tool",
   "fields": [

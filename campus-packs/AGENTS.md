@@ -5,11 +5,11 @@
 ## 0. 铁律
 
 1. **第一轮只问必要信息**：教务登录网址（完整 URL）、学号/账号、密码、学校名称（可选）。不要一开始就要接口地址、Cookie、抓包文件或截图。
-2. **绝不把账号、密码、Cookie 写进 JSON、日志、测试、提交记录或最终回复**；只在内存/临时会话中使用，结束清理临时抓包与截图。**凭据逐字符原样使用**：末尾的点/标点可能是密码的一部分，不要当作句号删掉，也不要改写、修剪或「规范化」。**凭据逐字符原样使用**：末尾的点、标点、空格都可能是密码的一部分，绝不当作句号修剪或「规范化」；转发给子任务时同样原样传递。
-3. **不编造接口和字段**：每个 URL、参数、响应字段、成功判定都必须来自真实浏览器/真实账号观察。旧脚本只是参考起点，不能替代实测（入口/参数/路径可能与 WebVPN 环境不同）。
+2. **绝不把账号、密码、Cookie 写进 JSON、日志、测试、提交记录或最终回复**；只在内存/临时会话中使用，结束清理临时抓包与截图。**凭据逐字符原样使用**：末尾的点、标点、空格都可能是密码的一部分，绝不当作句号修剪或「规范化」；转发给子任务时同样原样传递。
+3. **不编造接口和字段**：每个 URL、参数、响应字段、成功判定都必须来自真实浏览器/真实账号观察。旧脚本只是参考起点，不能替代实测（入口/参数/路径可能与 WebVPN 环境不同）。**验证以引擎为准**：浏览器观察、node 脚本、静态阅读只能确认响应形状，不能证明包内 check/rows 表达式正确；「已验证」必须指引擎真实跑通（第 6 步），汇报不得把前者写成后者。
 4. **先判断能否自动登录，再决定降级**：明文、md5/sha1/sha256、AES-CBC/ECB、DES/3DES、RSA（公钥可得）与多跳 SSO/CAS/WebVPN 都能声明式自动登录；只有验证码无模型、滑块/点选、短信、SM2/SM4 或无法还原的混淆 JS 才降级 Cookie（第 4 节）。不要一看到「统一身份认证」或「密码加密」就放弃。
 5. **真实登录要克制**：侦察期登录总次数（含成功重登）≤4 次，失败最多 2 轮即熔断；复用同一浏览器会话，测通后再用引擎做最少次数的真实联调；收到「密码错误/账号锁定」立即停手。
-6. **交付物必须完整**：通过校验的 `packs/<id>.json` + 更新的 `index.json` + 验收测试，并运行 `python3 validate_pack.py`。
+6. **交付物必须完整**：通过校验的 `packs/<id>.json` + 更新的 `index.json` + 验收测试，并运行 `python3 validate_pack.py`。**绝不删除或清空已有验收测试**（`CampusPacksAcceptanceTest.kt` 等），新包必须追加用例，误删要恢复；只提交本任务产出的文件，不碰用户自己的未提交修改。
 7. **职责边界**：客户端引擎提供通用能力（表达式、加解密、多步登录、重定向、会话复用、通用解析）；包只写学校专属请求、字段映射、加密参数组合与解析规则。通用原语写进引擎一次即可全校复用，学校逻辑绝不进客户端。
 8. **受限环境**：任务若指定了工作目录或访问限制（隔离副本、禁用 git、不能访问客户端仓库等），严格照办——只读写被允许的目录，**不要去找客户端仓库、不要翻其他会话/代理的工作区**；任务输入只有用户消息给出的信息和本仓库内容。此时只交付功能包 + 索引 + 静态校验；做不了的验收测试、引擎扩展、应用内联调在第 7 步汇报中列为待办并说明原因，不要越界去补。
 
@@ -93,7 +93,7 @@
 课表和登录确定后再补，每个能力限 5 分钟 / 10 次请求，做不出来就跳过并在回复说明：
 
 - `grades`：标 `score`、`credits`、`term`、`type`/`category`。**拉全部学期**（清空学年学期参数或遍历选项，只查当前学期会漏历史学分）并处理分页（`queryModel.showCount`/`currentPage`，勿只取第一页）。字段以学生端真实接口为准；账号无数据（如新生）时明确告知「接口可达但解析未用真实非空数据验证」。
-- `exams`：标 `time`、`location`、`seat`、`examName`、`note`；`time` 须带完整日期与起止时间才能写入考试日程。
+- `exams`：标 `time`、`location`、`seat`、`examName`、`note`；`time` 须带完整日期与起止时间才能写入考试日程。**空表 ≠ 无数据**：列表接口可能只返回「已排考」记录（学校未排考时为空）。先读考试页自身 JS（`bg.Go`/`_paramstring`/表单隐藏字段）找真实数据请求与隐藏必传参数（如 EAMS `project.id` 来自 `dataQuery.action dataType=projectId`），再探同模块打印/导出/准考证视图（如 `stdExamTable!print.action` 返回全部考试课程含「时间未安排」占位）；未排考课程也要输出并标注，不要因列表为空就判「获取不到」。
 - `credits`：标 `required`、`group`、`match`；没有毕业学分要求数据就不声明，由成绩自动汇总。
 
 **本步产出**：各能力接口与字段映射；跳过项及原因；空数据未验证项标注。
@@ -105,6 +105,9 @@
    - **字段最少化**：只留用户必须提供的（账号/密码/`baseUrl`），能自动推断的参数不暴露成字段；`baseUrl` 默认值填真实入口；密码/Cookie 用 `kind: "secret"`；
    - 表达式固定字符串带引号（`"'application/json'"`）；JSON 里正则写 `\\d`；复用逻辑放顶层 `defs`；
    - **嵌套 JSON 请求体用 `bodyJson`**（`body` 会逐值字符串化，构造不出子对象）；
+   - **check 先于同步 outputs 求值**：同一步的 check 不能引用该步 outputs 里才算出的变量；
+   - **列表字段不走 `pick`**：`pick` 会把列表字符串化，`row.weeks` 直接写 `row['weeks']`；
+   - **HTML 片段匹配容空格**：check/提取用 `regexFirst(body, 'addInput\\(form,\\s*\"ids\"', ...)` 这类容空格正则，别用无空格字面量 `contains`（真实页面常带空格/换行，字面量会静默失败）；
    - 会话复用引擎内置（同凭据跨能力只登录一次），按需配 `sessionTtlMinutes`/`sessionExpired`；
    - 验证码用 `captcha(body, '模型名')`，权重放 `captcha_models`；
    - `grades`/`exams`/`credits` 的 `id` 必须用这三个名字。
@@ -117,7 +120,7 @@
 
 1. `python3 validate_pack.py`（或只校验 `packs/<id>.json`）确保通过。
 2. （环境允许访问客户端仓库时）在 NexioSchedule `core/src/jvmTest/.../campus/CampusPacksAcceptanceTest.kt` 补验收测试（假 HTTP 真实形状样例，覆盖登录链、Cookie 传递、合并/周次/单双周、成绩分页/多学期、会话单登、学期回退），运行 campus 相关 jvmTest。
-3. 真实账号端到端联调（**用引擎跑包**，非只靠浏览器）：登录 → 课表 → 成绩 → 考试；拿不到非空数据的项目如实标注。临时脚本/验证码图片/日志清理，确认两仓库无凭据残留。
+3. 真实账号端到端联调（**唯一有效验证，用引擎跑包**，非浏览器/node/静态阅读）：`testLogin` → `syncTimetable` → `loadRecords`(grades/exams)，逐项核对 term/totalWeeks/startDate/课程数/成绩数/考试数与官方页面一致，周次必须是列表且范围正确。探针写法：临时 JVM 测试 + 环境变量注入凭据 + `Assume.assumeTrue` 无凭据跳过 + 跑完即删；`gradle -q` 不显示 stdout，从 `core/build/test-results/jvmTest/TEST-*.xml` 的 `system-out` 取探针输出。拿不到非空数据的项目如实标注。临时脚本/验证码图片/日志清理，确认两仓库无凭据残留。
 4. 能运行 NexioSchedule 就按「校园 → 学校登录 → 刷新列表」装包实测；不能操作就写验收说明交给用户。
 
 **本步产出**：validate 0 错误、验收测试通过、真实联调结果（空数据项如实标注）。
@@ -163,6 +166,7 @@
 - 考试：`kssj`/`time`、`ksdd`/`place`、`zwh`/`seat`、`kcmc`/`examName`。
 - 列表包裹：`body`/`body.rows`/`body.data.list`/`body.data.jsList` → `rows` 或 `largestRows(body)`。
 - 正方 V9 学生端常见路径：课表首页 `kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151`（`select#xnm/#xqm`）、课表数据 `kbcx/xskbcx_cxXsgrkb.html?gnmkdm=N2151`（POST `xnm/xqm/kzlx=ck/xsdm`）、校历 `kbcx/xskbcxZccx_cxZcByXnxq.html?gnmkdm=N2154`、成绩 `cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005`、考试 `kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105`。
+- 树维 EAMS（beangle，如 HAUST）：学期 `dataQuery.action`（POST `dataType=semesterCalendar` 返回 `{id,schoolYear,name}`；`dataType=projectId` 返回当前项目 id）、学生 id 在 `courseTableForStd.action` 页内 `addInput(form, "ids", "<id>")`（带空格）、校历 `base/calendar-info.action?version=1&semesterId=`（`Aug 31, 2026~Jan 17, 2027 (20)` 取开学日/周数）、课表 `courseTableForStd!courseTable.action`（POST `semester.id/setting.kind=std/ids`）、成绩 `teach/grade/course/person!historyCourseGrade.action`（POST `projectType=MAJOR`，`htmlGrids` 动态列）、考试 `stdExamTable!print.action?semester.id=&project.id=`（准考证表含未排考占位；`stdExamTable!examTable.action` 只返回已排考）。课表脚本语义：`tableN.marshalTable(from,start,end)`、`index=D*unitCount+节次`（避开 `index+=2`）、`new TaskActivity(...,"<bits>","<startSec>","<endSec>")`，周次 `charAt(bits, from+w-2)=='1'`；学期编码是 `schoolYear` 字符串+`name`（非正方数字 xnm/xqm），推断规则按学校实际编码写。
 - 多余大数组用 `largestRows(body)`；`raw: true` 返回字符串时先检查表达式操作对象。
 
 ## 6. 交付前自检
@@ -170,10 +174,13 @@
 - [ ] `validate_pack.py` 通过 0 错误；包 id/文件名/`index.json` 条目与版本一致。
 - [ ] `fields` 最少化：`baseUrl` 有真实默认值，密码/Cookie 为 `secret`，无真实凭据，无可用推断代替的手填字段。
 - [ ] 登录链与每个接口已用真实浏览器/真实账号核对，非旧脚本静态推演。
+- [ ] 引擎真实 E2E 已跑（testLogin→课表→成绩→考试），check/rows 表达式经引擎验证，非仅浏览器/node/静态核对。
+- [ ] HTML 片段 check/提取用容空格正则，无空格敏感字面量；列表字段未走 `pick`。
 - [ ] 已先查本仓库 `resources/` 与拾光仓库脚本：有则照抄解析语义，无则说明现场编写。
 - [ ] `timetable` 已声明，`term`/`maxSections` 已填；自动学期推断 + 空课表回退可用；总周数/开学日来自校历。
 - [ ] 解析已对照参考脚本的合并/周次/缺字段语义，用真实返回或真实形状样例核对。
 - [ ] 成绩跨学期 + 分页；非空数据未验证的解析已注明。
 - [ ] 验证码模型在 `captcha_models` 声明；`grades`/`exams`/`credits` id 与语义键按 README 4.2 标注。
 - [ ] 新增引擎函数/字段已登记 `validate_pack.py` 与 `README.md` 并有测试；`CampusPacksAcceptanceTest` 用例通过。
+- [ ] 未删除/清空已有验收测试，新包用例已追加；只提交本任务文件，用户自己的未提交修改未动。
 - [ ] 最终回复无密码/Cookie 原文；临时文件与凭据残留已清理。

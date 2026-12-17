@@ -176,10 +176,15 @@ campus-packs/
 | `message` | 否 | 失败时从响应提取提示文案 |
 | `stop` | 否 | 失败后是否立即停止重试（如密码错误、账号锁定） |
 | `error` | 否 | 最终失败文案 |
+| `sessionTtlMinutes` | 否 | 登录会话内存缓存时长（分钟），默认 `15`，范围 1–120；仅引擎进程内存，不落盘 |
+| `sessionExpired` | 否 | 表达式：判断能力响应是否已掉登录，环境有 `httpStatus`、`finalUrl`、`body`（原始响应文本）；为真则清缓存、重登一次并重试 |
 
 - 任一步骤的 `check` 为假时，本轮提前中止并重试下一轮。
 - 登录成功后，步骤 `outputs` 会保留给 `prepare` 与所有能力请求。
 - 同一次会话里 `Set-Cookie` 自动进入 Cookie 罐并附加到后续请求；显式写了 `Cookie` 请求头时以声明为准。
+- 会话复用：声明了 `login` 的包，引擎按「功能包 id + 凭据指纹（MD5，不存明文密码）」在内存缓存登录后的 Cookie 罐与登录步骤 `outputs`。同一轮刷新课表/成绩/考试只登录一次；`sessionTtlMinutes` 到期自动重登；能力请求返回 401 或 `sessionExpired` 为真（如被重定向回登录页）时清掉该缓存并自动重登一次重试；并发调用同一凭据走单飞互斥，只触发一次登录。预请求 `prepare` 仍每次执行。仅当声明的凭据字段变化时缓存键变化。
+
+多跳登录链（如 WebVPN → 统一身份认证 CAS）：需要逐跳吸收 `Set-Cookie` 的请求加 `"manualRedirect": true`；失败时仍返回登录页 HTML/401 的接口加 `"acceptHttpError": true`，再用 `check`/`message`（可引用 `httpStatus`）判定并给提示。登录密码需要 AES 等加密时用 `aesCbcEncrypt` / `randomString` / `base64Encode` 组合在 `vars` 或 `body` 中计算。
 
 ### 2.5 验证码模型 `captcha_models`
 
@@ -225,7 +230,9 @@ campus-packs/
   "body": [["term", "term"], ["username", "trim(username)"]],
   "raw": false,
   "charset": "",
-  "binary": false
+  "binary": false,
+  "manualRedirect": false,
+  "acceptHttpError": false
 }
 ```
 
@@ -240,8 +247,10 @@ campus-packs/
 | `raw` | 否 | 默认 `false`；`true` 时响应不解析 JSON，直接作为纯文本 `body`（用于 HTML 页面） |
 | `charset` | 否 | 响应字符集（如 `gbk`）；为空时自动从响应前 4 KB 的 `charset=…` 识别；表单请求也用该字符集做中文百分号编码 |
 | `binary` | 否 | 默认 `false`；`true` 时响应以原始字节 `ByteArray` 返回（验证码图片） |
+| `manualRedirect` | 否 | 默认 `false`；`true` 时不交给平台自动跟随 3xx，由运行时逐跳请求并吸收每一跳的 `Set-Cookie`（最多 12 跳，3xx 后改 GET 并去掉请求体），用于 WebVPN/SSO 等中间跳会种 Cookie 的登录链 |
+| `acceptHttpError` | 否 | 默认 `false`；`true` 时非 2xx 响应不直接抛错，响应体照常交给步骤的 `check`/`message` 判断（如统一认证失败返回 401 且页面带错误提示） |
 
-请求环境：账号字段、`prepare`/`login` 输出、当前 `cookies`、请求级 `vars`；步骤求值时另有 `finalUrl` 和 `body`。
+请求环境：账号字段、`prepare`/`login` 输出、当前 `cookies`、请求级 `vars`；步骤求值时另有 `finalUrl`、`body` 与 `httpStatus`（HTTP 状态码）。
 
 ## 3. 必选能力：课表自动更新 `timetable`
 
@@ -287,7 +296,8 @@ campus-packs/
 | `request` | 是 | 通用请求规格 |
 | `once` | 否 | 默认 `false`；`true` 为整学期一次返回，按 `row.weeks` 展开，忽略 `probe`，且必须同时声明 `rows` 和 `row.weeks` |
 | `probe` | 否 | 默认 `true`；按周模式下先不带 `week` 探测总周数；接口不依赖 `week` 时设 `false` |
-| `mergeAdjacent` | 否 | 默认 `false`；把同一天同一课程首尾相接的节次合并（如单节返回接口的 1、2 节 → 1-2 节） |
+| `mergeAdjacent` | 否 | 默认 `false`；把同一天同一课程首尾相接的节次合并（如单节返回接口的 1、2 节 → 1-2 节），并对同课程/教师/教室/星期/起止节次的行合并周次并集 |
+| `fallback` | 否 | 仅 `once: true`；主请求解析不到课程时按候选学期重试：`{ "candidates": 表达式(返回变量对象数组), "maxTries": 4 }`，每项覆盖 `prepare` 输出/账号变量后重新执行 `prepare` 与课表请求，取首个非空结果 |
 | `totalWeeks` | 否 | 总周数；按周模式必填，`once` 模式可省略并按课程周次推断最大周次 |
 | `weekNumber` | 否 | 响应周次回显校验，可省略 |
 | `term` | 是 | 学期标识（用于课程归组） |
@@ -375,8 +385,9 @@ campus-packs/
 | `prepare` | 否 | 能力专属预请求步骤，结构同 2.3 |
 | `check` | 否 | 响应是否为正常页面；为假时用 `message` 抛错，避免把提示页当「暂无数据」 |
 | `message` / `error` | 否 | 服务端错误文案 / 兜底错误文案 |
+| `pagination` | 否 | 分页查询：`{ "size": 100, "total": 可选表达式, "maxPages": 20 }`；启用后引擎逐页请求并把请求环境变量 `page`（从 1 起）与 `pageSize` 写入 `request.body` 可用；`total` 从当页响应取总数（如 `int(pick(body, ['totalResult']))`），取满即停；无 `total` 时当页不足 `size` 行停止；多页行合并后再解析 `columns` |
 
-行/列表达式环境：账号字段、全局与能力 `prepare` 输出、请求 `body`、当前行 `row`、`cookies`。
+行/列表达式环境：账号字段、全局与能力 `prepare` 输出、请求 `body`、当前行 `row`、`cookies`；启用 `pagination` 时请求表达式另有 `page`、`pageSize`。
 
 ### 4.2 列语义键 `columns[].key`
 
@@ -413,7 +424,8 @@ campus-packs/
   - 字符串：`charAt` `charCodeAt` `substring(s, start[, end])` `padStart(s, width, pad)` `takeLast(s, n)` `chunk(s, n)` `split` `contains` `indexOf` `stripTags(html)`
   - 正则：`regexFirst(text, pattern[, group])` `regexAll(...)` `regexReplace(text, pattern, replacement)`（默认取第 1 个捕获组，无捕获组取整段）
   - 页面/表格：`htmlGrid(html[, selector])`（展开 HTML 表格，处理 `rowspan`/`colspan`，返回 `{ row, col, text, html }`）`htmlGrids(html)` `largestRows(body)`
-  - 教务：`sections(parts, range)` `weekRanges(text)`（解析 `1-8,10周`、`1-16(周)`、`1-15单,2-16双` 等）`md5` `base36` `urlEncode(text[, charset])` `toMap` `today()`
+  - 教务：`sections(parts, range)` `weekRanges(text)`（解析 `1-8,10周`、`1-16(周)`、`1-15单,2-16双` 等，无法识别的分段跳过、保留其余有效周次）`md5` `base36` `urlEncode(text[, charset])` `toMap` `today()`
+  - 编码/加密：`reverse(text)` `base64Encode` `base64Decode` `hexEncode` `hexDecode` `aesCbcEncrypt(text, key, iv)`（AES-128/192/256 CBC + PKCS7，key/iv 为 UTF-8 文本、iv 须 16 字节，输出 Base64）`aesCbcDecrypt(base64, key, iv)` `randomString(chars, length)`
   - 验证码：`captcha(imageBytes, modelName)`
 
 ## 6. 开发与提交流程

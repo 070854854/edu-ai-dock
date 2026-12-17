@@ -24,6 +24,8 @@ BUILTIN_FUNCS = {
     "trim", "replace", "today", "has", "max", "min", "filter", "stripTags", "regexFirst", "regexAll",
     "contains", "split", "flatMap", "indexOf", "htmlGrid", "htmlGrids", "regexReplace", "urlEncode",
     "captcha", "toMap",
+    "reverse", "base64Encode", "base64Decode", "hexEncode", "hexDecode",
+    "aesCbcEncrypt", "aesCbcDecrypt", "randomString",
 }
 LAMBDA_RE = re.compile(r"\bfn\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)")
 LOCAL_BINDING_RE = re.compile(r"\blet\s+([A-Za-z_][A-Za-z0-9_]*)\s*=")
@@ -127,6 +129,9 @@ class Checker:
         method = str(req.get("method", "GET")).strip().upper() or "GET"
         if method not in METHODS:
             self.err(f"{where}.request.method 不支持：{method}")
+        for k in ("raw", "binary", "manualRedirect", "acceptHttpError"):
+            if k in req and not isinstance(req[k], bool):
+                self.err(f"{where}.request.{k} 必须是 true/false")
         for key in ("vars", "body", "headers"):
             val = req.get(key)
             if val is None:
@@ -231,6 +236,20 @@ class Checker:
         for k in ("once", "probe", "mergeAdjacent"):
             if k in cap and not isinstance(cap[k], bool):
                 self.err(f"{where}.{k} 必须是 true/false")
+        if "fallback" in cap and cap["fallback"] is not None:
+            fb = cap["fallback"]
+            if not isinstance(fb, dict):
+                self.err(f"{where}.fallback 必须是对象")
+            else:
+                if not once:
+                    self.err(f"{where}.fallback 仅支持 once 模式（非 once 模式按周查询，不需要空结果回退）")
+                if not is_nonempty_str(fb.get("candidates")):
+                    self.err(f"{where}.fallback 缺少 candidates 表达式（返回候选学期变量对象列表）")
+                else:
+                    self.expr(fb["candidates"], f"{where}.fallback.candidates")
+                max_tries = fb.get("maxTries", 4)
+                if isinstance(max_tries, bool) or not isinstance(max_tries, int) or not 1 <= max_tries <= 12:
+                    self.err(f"{where}.fallback.maxTries 必须是 1-12 的整数")
 
     def check_records(self, cap, where):
         self.check_request(cap.get("request"), where)
@@ -255,6 +274,22 @@ class Checker:
                     self.expr(col["expr"], f"{where}.columns[{i}].expr")
                 if "key" in col and not isinstance(col["key"], str):
                     self.err(f"{where}.columns[{i}].key 必须是字符串")
+        if "pagination" in cap and cap["pagination"] is not None:
+            pg = cap["pagination"]
+            if not isinstance(pg, dict):
+                self.err(f"{where}.pagination 必须是对象")
+            else:
+                size = pg.get("size", 100)
+                if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 500:
+                    self.err(f"{where}.pagination.size 必须是 1-500 的整数")
+                max_pages = pg.get("maxPages", 20)
+                if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 100:
+                    self.err(f"{where}.pagination.maxPages 必须是 1-100 的整数")
+                if "total" in pg and pg["total"] is not None:
+                    if not is_nonempty_str(pg["total"]):
+                        self.err(f"{where}.pagination.total 必须是非空表达式字符串")
+                    else:
+                        self.expr(pg["total"], f"{where}.pagination.total")
         self.check_steps(cap.get("prepare"), f"{where}.prepare", require_effect=True)
         for k in ("check", "message"):
             if k in cap and cap[k] is not None and not is_nonempty_str(cap[k]):
@@ -363,11 +398,15 @@ class Checker:
                 attempts = login.get("attempts", 3)
                 if not isinstance(attempts, int) or not 1 <= attempts <= 6:
                     self.err("login.attempts 必须是 1-6 的整数")
-                for k in ("message", "stop"):
+                for k in ("message", "stop", "sessionExpired"):
                     if k in login and login[k] is not None and not is_nonempty_str(login[k]):
                         self.err(f"login.{k} 必须是非空表达式字符串")
                     elif k in login:
                         self.expr(login[k], f"login.{k}")
+                if "sessionTtlMinutes" in login:
+                    ttl = login["sessionTtlMinutes"]
+                    if isinstance(ttl, bool) or not isinstance(ttl, int) or not 1 <= ttl <= 120:
+                        self.err("login.sessionTtlMinutes 必须是 1-120 的整数（分钟）")
 
         self.check_steps(d.get("prepare"), "prepare", require_effect=True)
 

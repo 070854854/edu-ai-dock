@@ -2,14 +2,14 @@
   "protocol_version": 2,
   "id": "xupt",
   "name": "西安邮电大学教务",
-  "description": "西安邮电大学正方教务 V9（zfjw.xupt.edu.cn）：填写统一身份认证账号（手机号/学号）与密码自动登录（esc-sso 动态公钥 RSA 加密密码 → CAS service 回跳进入教务），自动按日期推断当前学年学期（空课表时按页面候选学期回退），支持学期课表（含校历开学日、总周数与节次作息）、全学期成绩查询（自动分页，学分跨学期累计）与当前学期考试安排。",
+  "description": "西安邮电大学正方教务 V9：填写统一身份认证账号与密码自动登录，自动按日期推断当前学年学期，支持学期课表、全学期成绩查询与当前学期考试安排。",
   "version": "1.0.0",
   "maintainer": "NexioSchedule",
   "category": "school",
   "fields": [
     {
       "key": "username",
-      "label": "账号（统一身份认证手机号/学号）",
+      "label": "账号",
       "kind": "text",
       "required": true,
       "default": "",
@@ -17,7 +17,7 @@
     },
     {
       "key": "password",
-      "label": "密码（统一身份认证密码）",
+      "label": "密码",
       "kind": "secret",
       "required": true,
       "default": "",
@@ -25,7 +25,7 @@
     },
     {
       "key": "baseUrl",
-      "label": "教务地址（含 /jwglxt）",
+      "label": "教务地址",
       "kind": "url",
       "required": true,
       "default": "https://zfjw.xupt.edu.cn/jwglxt",

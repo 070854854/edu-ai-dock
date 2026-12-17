@@ -17,6 +17,73 @@ DEF_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 METHODS = {"GET", "POST", "PUT", "DELETE"}
 CATEGORIES = {"school", "tool"}
 
+# 与 CampusExpr.kt 的 CampusBuiltins.names 保持一致（内置函数改名/增删时同步这里）
+BUILTIN_FUNCS = {
+    "len", "str", "int", "charAt", "charCodeAt", "substring", "padStart", "takeLast", "chunk",
+    "join", "map", "range", "md5", "base36", "pick", "largestRows", "sections", "weekRanges",
+    "trim", "replace", "today", "has", "max", "min", "filter", "stripTags", "regexFirst", "regexAll",
+    "contains", "split", "flatMap", "indexOf", "htmlGrid", "htmlGrids", "regexReplace", "urlEncode",
+    "captcha", "toMap",
+}
+LAMBDA_RE = re.compile(r"\bfn\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)")
+LOCAL_BINDING_RE = re.compile(r"\blet\s+([A-Za-z_][A-Za-z0-9_]*)\s*=")
+
+
+def expr_syntax_problems(expr, def_names):
+    """表达式静态检查：字符串/括号是否配平、调用的函数是否内置或包内 defs 声明。"""
+    problems = []
+    n = len(expr)
+    i = 0
+    stack = []
+    calls = []
+    while i < n:
+        c = expr[i]
+        if c in "'\"":
+            quote = c
+            i += 1
+            closed = False
+            while i < n:
+                ch = expr[i]
+                if ch == "\\":
+                    i += 2
+                    continue
+                if ch == quote:
+                    i += 1
+                    closed = True
+                    break
+                i += 1
+            if not closed:
+                problems.append("字符串未闭合")
+                return problems
+            continue
+        if c in "([{":
+            stack.append((c, i))
+        elif c in ")]}":
+            pair = {")": "(", "]": "[", "}": "{"}[c]
+            if not stack or stack[-1][0] != pair:
+                problems.append(f"括号不匹配：位置 {i} 的 {c}")
+                return problems
+            stack.pop()
+        elif c.isalpha() or c == "_":
+            start = i
+            while i < n and (expr[i].isalnum() or expr[i] == "_"):
+                i += 1
+            name = expr[start:i]
+            j = i
+            while j < n and expr[j].isspace():
+                j += 1
+            if j < n and expr[j] == "(":
+                calls.append((name, start))
+            continue
+        i += 1
+    if stack:
+        problems.append(f"括号未闭合：{stack[-1][0]}（位置 {stack[-1][1]}）")
+    allowed = BUILTIN_FUNCS | set(def_names) | set(LAMBDA_RE.findall(expr)) | set(LOCAL_BINDING_RE.findall(expr)) | {"fn"}
+    for name, pos in calls:
+        if name not in allowed:
+            problems.append(f"未知函数 {name}（位置 {pos}）")
+    return problems
+
 
 def is_nonempty_str(v):
     return isinstance(v, str) and v.strip() != ""
@@ -28,12 +95,19 @@ class Checker:
         self.data = data
         self.errors = errors
         self.warnings = warnings
+        self.def_names = set()
 
     def err(self, msg):
         self.errors.append(f"{self.path}: {msg}")
 
     def warn(self, msg):
         self.warnings.append(f"{self.path}: {msg}")
+
+    def expr(self, value, where):
+        if not is_nonempty_str(value):
+            return
+        for problem in expr_syntax_problems(value, self.def_names):
+            self.err(f"{where} 表达式语法错误：{problem}")
 
     def req_expr(self, obj, key, where, required=True):
         v = obj.get(key)
@@ -49,6 +123,7 @@ class Checker:
             self.err(f"{where} 缺少 request 对象")
             return
         self.req_expr(req, "url", f"{where}.request")
+        self.expr(req.get("url"), f"{where}.request.url")
         method = str(req.get("method", "GET")).strip().upper() or "GET"
         if method not in METHODS:
             self.err(f"{where}.request.method 不支持：{method}")
@@ -60,10 +135,14 @@ class Checker:
                 for k, v in val.items():
                     if not isinstance(v, str):
                         self.err(f"{where}.request.{key}.{k} 必须是表达式字符串")
+                    else:
+                        self.expr(v, f"{where}.request.{key}.{k}")
             elif isinstance(val, list):
                 for i, pair in enumerate(val):
                     if not (isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str) and isinstance(pair[1], str)):
                         self.err(f"{where}.request.{key}[{i}] 必须是 [\"名\", \"表达式\"]")
+                    else:
+                        self.expr(pair[1], f"{where}.request.{key}[{i}][1]")
             else:
                 self.err(f"{where}.request.{key} 必须是对象或数组")
 
@@ -83,8 +162,14 @@ class Checker:
             if outputs is not None:
                 if isinstance(outputs, dict):
                     ok = all(isinstance(v, str) for v in outputs.values())
+                    if ok:
+                        for k, v in outputs.items():
+                            self.expr(v, f"{w}.outputs.{k}")
                 elif isinstance(outputs, list):
                     ok = all(isinstance(p, list) and len(p) == 2 and all(isinstance(x, str) for x in p) for p in outputs)
+                    if ok:
+                        for i, p in enumerate(outputs):
+                            self.expr(p[1], f"{w}.outputs[{i}][1]")
                 else:
                     ok = False
                 if not ok:
@@ -96,6 +181,8 @@ class Checker:
             for k in ("check", "message"):
                 if k in step and step[k] is not None and not is_nonempty_str(step[k]):
                     self.err(f"{w}.{k} 必须是非空表达式字符串")
+                elif k in step:
+                    self.expr(step[k], f"{w}.{k}")
 
     def check_timetable(self, cap, where):
         self.check_request(cap.get("request"), where)
@@ -103,8 +190,10 @@ class Checker:
             self.err(f"{where}.startDate 必须是非空表达式字符串（可选，输出 YYYY-MM-DD）")
         if "timeSlots" in cap and not is_nonempty_str(cap.get("timeSlots")):
             self.err(f"{where}.timeSlots 必须是非空表达式字符串（可选，输出作息时间列表）")
-        for k in ("totalWeeks", "term", "maxSections"):
+        for k in ("term", "maxSections"):
             self.req_expr(cap, k, where)
+        if "totalWeeks" in cap and not is_nonempty_str(cap.get("totalWeeks")):
+            self.err(f"{where}.totalWeeks 必须是非空表达式字符串（可选，once 模式省略时按课程周次推断）")
         days = cap.get("days")
         rows = cap.get("rows")
         has_days = isinstance(days, list) and len(days) > 0
@@ -124,11 +213,18 @@ class Checker:
         for k in ("group", "teacher", "room", "note", "day", "weeks"):
             if k in row:
                 self.req_expr(row, k, f"{where}.row", required=False)
+        for k in ("totalWeeks", "term", "maxSections", "weekNumber", "startDate", "timeSlots", "rows"):
+            self.expr(cap.get(k), f"{where}.{k}")
+        for k in ("name", "code", "group", "teacher", "room", "note", "day", "weeks", "sections"):
+            if isinstance(row, dict):
+                self.expr(row.get(k), f"{where}.row.{k}")
         if has_rows and not is_nonempty_str(row.get("day")):
             self.err(f"{where} 平铺模式（rows）需要 row.day")
         if once:
             if not has_rows or not is_nonempty_str(row.get("weeks")):
                 self.err(f"{where} once 模式需要 rows 与 row.weeks")
+        elif not is_nonempty_str(cap.get("totalWeeks")):
+            self.err(f"{where} 非 once 模式需要 totalWeeks")
         if is_nonempty_str(cap.get("weekNumber")):
             pass
         # 表达式之外的约束：属性类型
@@ -139,9 +235,12 @@ class Checker:
     def check_records(self, cap, where):
         self.check_request(cap.get("request"), where)
         self.req_expr(cap, "rows", where)
+        self.expr(cap.get("rows"), f"{where}.rows")
         row_title = cap.get("rowTitle") or cap.get("title")
         if not is_nonempty_str(row_title):
             self.err(f"{where} 缺少 rowTitle 表达式")
+        else:
+            self.expr(row_title, f"{where}.rowTitle")
         cols = cap.get("columns")
         if not isinstance(cols, list) or len(cols) == 0:
             self.err(f"{where} 缺少 columns 数组")
@@ -152,12 +251,16 @@ class Checker:
                     continue
                 if not is_nonempty_str(col.get("expr")):
                     self.err(f"{where}.columns[{i}] 缺少 expr")
+                else:
+                    self.expr(col["expr"], f"{where}.columns[{i}].expr")
                 if "key" in col and not isinstance(col["key"], str):
                     self.err(f"{where}.columns[{i}].key 必须是字符串")
         self.check_steps(cap.get("prepare"), f"{where}.prepare", require_effect=True)
         for k in ("check", "message"):
             if k in cap and cap[k] is not None and not is_nonempty_str(cap[k]):
                 self.err(f"{where}.{k} 必须是非空表达式字符串")
+            elif k in cap:
+                self.expr(cap[k], f"{where}.{k}")
 
     def check(self):
         d = self.data
@@ -204,11 +307,14 @@ class Checker:
             if not isinstance(defs, dict):
                 self.err("defs 必须是对象")
             else:
+                self.def_names = {k for k in defs if isinstance(k, str) and DEF_NAME_RE.match(k)}
                 for k, v in defs.items():
                     if not DEF_NAME_RE.match(k):
                         self.warn(f"defs 名称不合法会被忽略：{k}")
                     if not isinstance(v, str) or not v.strip():
                         self.err(f"defs.{k} 必须是非空表达式字符串")
+                    else:
+                        self.expr(v, f"defs.{k}")
 
         captcha = d.get("captcha_models")
         if captcha is not None:
@@ -252,12 +358,16 @@ class Checker:
                     self.check_steps(login.get("steps"), "login.steps", require_effect=False)
                 if not is_nonempty_str(login.get("success")):
                     self.err("login 缺少 success 表达式")
+                else:
+                    self.expr(login["success"], "login.success")
                 attempts = login.get("attempts", 3)
                 if not isinstance(attempts, int) or not 1 <= attempts <= 6:
                     self.err("login.attempts 必须是 1-6 的整数")
                 for k in ("message", "stop"):
                     if k in login and login[k] is not None and not is_nonempty_str(login[k]):
                         self.err(f"login.{k} 必须是非空表达式字符串")
+                    elif k in login:
+                        self.expr(login[k], f"login.{k}")
 
         self.check_steps(d.get("prepare"), "prepare", require_effect=True)
 

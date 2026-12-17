@@ -3,7 +3,7 @@
   "id": "swu",
   "name": "西南大学融合门户",
   "description": "登录新版办事大厅 → 微查 → 课表查询（选择学期）→ 点右下角「导入」自动填入 Cookie",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "maintainer": "NexioSchedule",
   "category": "school",
   "fields": [
@@ -85,6 +85,28 @@
           "str(body['content']['startDate'])"
         ]
       ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "trim(baseUrl) + '/new-light-app/basic/periodList'",
+        "headers": {
+          "Cookie": "trim(cookie)"
+        }
+      },
+      "check": "str(body['code']) == '40001' && len(body['content']) > 0 && len(body['content']['list']) > 0",
+      "message": "str(body['message'])",
+      "error": "未读取到节次时间表：请重新登录西南大学融合门户后重试",
+      "outputs": [
+        [
+          "swuTimeSlots",
+          "map(body['content']['list'], fn(x) { { number: int(x['periodNo']), start: substring(str(x['startTime']), 0, 5), end: substring(str(x['endTime']), 0, 5) } })"
+        ],
+        [
+          "swuPeriodCount",
+          "len(body['content']['list'])"
+        ]
+      ]
     }
   ],
   "capabilities": [
@@ -115,7 +137,7 @@
       "totalWeeks": "int(totalWeeks)",
       "weekNumber": "int(body['content']['weekNo'])",
       "term": "str(body['content']['academicSemesterCode'])",
-      "maxSections": "14",
+      "maxSections": "int(swuPeriodCount)",
       "rows": "body['content']['list']",
       "row": {
         "day": "int(row['dayOfWeek'])",
@@ -127,7 +149,8 @@
         "sections": "sections(str(row['startPeriod']) + '-' + str(row['endPeriod']), '')",
         "note": "''"
       },
-      "startDate": "trim(str(semesterStartDate))"
+      "startDate": "trim(str(semesterStartDate))",
+      "timeSlots": "swuTimeSlots"
     },
     {
       "id": "grades",

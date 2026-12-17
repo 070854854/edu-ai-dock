@@ -290,11 +290,12 @@ campus-packs/
 | `once` | 否 | 默认 `false`。`true` 为整学期一次返回模式：只请求一次，按每行 `row.weeks` 展开；此时忽略 `probe` 与 `weekNumber`，且必须同时声明 `rows` 和 `row.weeks` |
 | `probe` | 否 | 默认 `true`。按周模式下先不带 `week` 调一次探测接口拿总周数；接口本身不依赖 `week` 时可设 `false` |
 | `mergeAdjacent` | 否 | 默认 `false`。把同一天、同一课程首尾相接的节次合并（如按单节返回的接口，第 1、2 节 → 1-2 节） |
-| `totalWeeks` | 是 | 表达式，总周数 |
+| `totalWeeks` | 否 | 表达式，总周数；按周模式必填，`once` 单次返回模式可省略并按课程 `row.weeks` 自动推断最大周次 |
 | `weekNumber` | 否 | 按周模式的响应周次回显校验，可省略（响应不带周次时） |
 | `term` | 是 | 表达式，学期标识（用于课程归组） |
 | `maxSections` | 是 | 表达式，节次上限（1–30）；运行时过滤超出节次的课程，并以 `maxSections` 变量暴露给行表达式 |
-| `startDate` | 否 | 表达式，开学日期（如 `2026-08-31`，可由 `prepare.outputs` 提取）。同步课表后自动写入目标课表的开学日，并同时写入 `totalWeeks` 作为总周数 |
+| `startDate` | 否 | 表达式，开学日期（如 `2026-08-31`，可由 `prepare.outputs` 提取）。同步课表后自动写入目标课表的开学日 |
+| `timeSlots` | 否 | 表达式，作息时间列表（如 `["08:00-08:45", ...]` 或 `{number, start, end}`）；同步后写入目标课表对应早晚作息 |
 | `days` | 二选一 | 7 个天桶在响应里的键名数组（周一到周日，可少于 7 项）；与 `rows` 互斥 |
 | `rows` | 二选一 | 表达式：响应体 → 平铺行数组（如 `"body"` 或 `"largestRows(body)"`）；与 `days` 互斥 |
 | `row` | 是 | 行字段映射，见 3.2 |
@@ -428,7 +429,7 @@ campus-packs/
    - 顶层写 `protocol_version: 2`、`id`、`name`、`version`、`maintainer`、`category: "school"`、`description`；
    - `fields` 声明账号配置项（`baseUrl`、`username`、`password`/`cookie` 等）；
    - 需要自动登录时写 `login`（带验证码时加 `captcha_models`），需要取 token/当前学期时写 `prepare`；
-   - 写必选的课表能力 `timetable`（`request`、`totalWeeks`、`term`、`maxSections`、`days` 或 `rows`、`row`），自己写获取与解析；
+   - 写必选的课表能力 `timetable`（`request`、`term`、`maxSections`、`days` 或 `rows`、`row`；按周模式另需 `totalWeeks`，`once` 模式可省略并由课程周次推断），自己写获取与解析；
    - 按需追加 `grades`、`exams`、`credits` 记录能力，给关键列标上语义键（`score`、`credits`、`time` 等）。
 3. **更新 `index.json`**：在 `packs` 数组追加摘要条目，`path` 必须是 `packs/<id>.json`。
 4. **自测**：

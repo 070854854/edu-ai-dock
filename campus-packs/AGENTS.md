@@ -225,7 +225,7 @@ python3 validate_pack.py packs/<id>.json
 - [ ] `python3 validate_pack.py` 通过，0 错误。
 - [ ] 包 `id`、文件名、`index.json` 条目三者一致，`path` 为 `packs/<id>.json`，版本号一致。
 - [ ] `fields` 里 `baseUrl` 有默认值，密码/Cookie 为 `secret`，没有写入任何真实账号密码。
-- [ ] 课表能力已声明（`timetable` 纯 HTTP），`totalWeeks`/`term`/`maxSections` 已填。
+- [ ] 课表能力已声明（`timetable` 纯 HTTP），`term`/`maxSections` 已填；按周模式填了 `totalWeeks`，`once` 模式可由课程周次推断。
 - [ ] 如果用了验证码，模型在 `captcha_models` 中声明且表达式调用 `captcha(body, '模型名')`。
 - [ ] 成绩/考试/学分的 `id` 分别为 `grades`/`exams`/`credits`，语义键按 `README.md` 第 4.2 节标注。
 - [ ] 最终回复没有出现密码、Cookie 原文或敏感会话信息。

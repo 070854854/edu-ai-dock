@@ -418,7 +418,8 @@ campus-packs/
   - 基础：`len` `str` `int` `trim` `replace(s, from, to)` `range(n)` / `range(start, end)` `map(list, fn)` `filter(list, fn)` `flatMap(list, fn)` `join(list, sep)` `has(list, value)` `max(a, b)` `min(a, b)` `pick(obj, keys[])`（按顺序取第一个非空字段）
   - 字符串：`charAt(s, i)` `charCodeAt(s, i)` `substring(s, start[, end])` `padStart(s, width, pad)` `takeLast(s, n)` `chunk(s, n)` `split(s, sep)` `contains(s, sub)` `indexOf(s, sub)` `stripTags(html)`
   - 正则：`regexFirst(text, pattern[, group])` `regexAll(text, pattern[, group])` `regexReplace(text, pattern, replacement)`（默认取第 1 个捕获组，无捕获组时取整段匹配）
-  - 表格：`htmlGrid(html[, selector])`（展开第一张/指定 HTML 表格的 `rowspan`/`colspan`，返回 `{ row, col, text, html }` 单元格数组）`htmlGrids(html)`（展开页面内所有表格）
+  - 表格：`htmlGrid(html[, selector])`（展开第一张/指定 HTML 表格的 `rowspan`/`colspan`，返回 `{ row, col, rowSpan, colSpan, text, html }` 单元格数组）`htmlGrids(html)`（展开页面内所有表格）
+  - 正方课表：`zfSchedule(html[, selector])`（通用传统正方 `xskbcx.aspx` 课表解析：自动处理 `rowspan`/`colspan`、整格多门课程、`kbcontent1`/`kbcontent` 成对、花括号周次/单双周、教师教室行，并合并连续节次与重复周次；返回 `{ name, teacher, room, day, startSection, endSection, weeks }` 行数组，可直接作为 `timetable.rows`）
   - 教务/编码：`largestRows(body)`（取最大对象数组，并列时优先字段最扁平的一组）`sections(parts, range)` `weekRanges(text)`（解析 `1-8,10周`、`1-16(周)`、`1-15单,2-16双` 等为周次数组）`md5(text)` `base36(intOrNumericString)` `urlEncode(text[, charset])` `toMap(list)` `today()`（本地时区 `YYYY-MM-DD`）
   - 验证码：`captcha(imageBytes, modelName)`，使用本包 `captcha_models` 中声明的模型
 

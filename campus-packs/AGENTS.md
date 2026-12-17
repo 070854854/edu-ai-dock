@@ -85,6 +85,7 @@
 | 按周请求，响应是平铺课程数组，每行有星期字段 | `rows: "body"` + `row.day` |
 | 每节课单独一行、连续节次未合并 | `mergeAdjacent: true` |
 | HTML 页面（无 JSON 接口） | 请求加 `"raw": true, "charset": "gbk"`（中文站常见 gb2312/gb18030），用 `htmlGrid` / `htmlGrids` / `regexFirst` / `regexAll` 解析 |
+| 传统正方 `xskbcx.aspx` 表格课表 | 优先用通用函数 `zfSchedule(body[, selector])`，返回 `{ name, teacher, room, day, startSection, endSection, weeks }` 行数组；`row` 用 `pick(row, [...])` 映射，不要按学校写死解析步骤 |
 
 4. 记录课表能力需要的表达式值：`totalWeeks`（通常字段默认 20，或用响应总周数）、`term`、`maxSections`（看响应最大节次，一般 12–14，最多 30）、`weekNumber`（响应有周次回显才写）。
 5. 先人工确认：用复制的响应检查你的字段映射能覆盖至少 2 门课、能拿到星期/节次/周次/课程名。

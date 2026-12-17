@@ -10,6 +10,7 @@
     python3 validate_pack.py packs/x.json    # 只校验指定包
     python3 validate_pack.py --index-only    # 只校验 index.json
 """
+import base64
 import json
 import re
 import sys
@@ -23,6 +24,7 @@ FIELD_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,31}$")
 DEF_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 METHODS = {"GET", "POST", "PUT", "DELETE"}
 CATEGORIES = {"school", "tool"}
+ACTIVATIONS = {"linear", "relu", "leaky_relu", "sigmoid", "tanh"}
 
 # 运行时注入的变量（与 CampusPackRuntime stepEnv 一致）：响应体/最终地址/状态码
 RUNTIME_VARS = {"body", "finalUrl", "httpStatus"}
@@ -315,6 +317,150 @@ class Checker:
             elif k in cap:
                 self.expr(cap[k], f"{where}.{k}")
 
+    def check_cnn_captcha_model(self, where, m):
+        """校验 `cnn_char` 模型结构，按与客户端 CampusCaptcha.kt 相同的尺寸推导核对权重数量。"""
+        alphabet = m.get("alphabet") if isinstance(m.get("alphabet"), str) else ""
+        char_count = m.get("char_count") if isinstance(m.get("char_count"), int) else 0
+        split_slots = m.get("split_slots", False)
+        if not isinstance(split_slots, bool):
+            self.err(f"{where}.split_slots 必须是布尔值")
+            split_slots = False
+        input_w = m.get("input_width")
+        input_h = m.get("input_height")
+        if not isinstance(input_w, int) or not 8 <= input_w <= 512:
+            self.err(f"{where}.input_width 必须是 8-512 的整数")
+        if not isinstance(input_h, int) or not 8 <= input_h <= 512:
+            self.err(f"{where}.input_height 必须是 8-512 的整数")
+        layers = m.get("layers")
+        if not isinstance(layers, list) or not layers:
+            self.err(f"{where} 缺少 layers")
+            return
+        if len(layers) > 32:
+            self.err(f"{where}.layers 不能超过 32 层")
+            return
+        if not isinstance(input_w, int) or not isinstance(input_h, int):
+            return
+        if input_w * input_h > 4_000_000:
+            self.err(f"{where} 的输入尺寸过大")
+            return
+        channels, height, width = 1, input_h, input_w
+        flattened, vector_size, output_size = False, 0, 0
+        expected_floats = 0
+        ok = True
+        for i, layer in enumerate(layers):
+            lw = f"{where}.layers[{i}]"
+            if not isinstance(layer, dict):
+                self.err(f"{lw} 必须是对象")
+                ok = False
+                continue
+            op = str(layer.get("op", "")).strip().lower()
+            if op == "conv":
+                if flattened:
+                    self.err(f"{lw} 卷积分层不能出现在 flatten 之后")
+                    ok = False
+                out_ch = layer.get("out_channels")
+                kernel = layer.get("kernel")
+                stride = layer.get("stride", 1)
+                padding = layer.get("padding", 0)
+                activation = str(layer.get("activation", "linear")).strip().lower() or "linear"
+                if not isinstance(out_ch, int) or not 1 <= out_ch <= 256:
+                    self.err(f"{lw}.out_channels 必须是 1-256 的整数")
+                    ok = False
+                if not isinstance(kernel, int) or not 1 <= kernel <= 7:
+                    self.err(f"{lw}.kernel 必须是 1-7 的整数")
+                    ok = False
+                if not isinstance(stride, int) or not 1 <= stride <= 4 or not isinstance(padding, int) or not 0 <= padding <= 4:
+                    self.err(f"{lw}.stride/padding 不合法")
+                    ok = False
+                if activation not in ACTIVATIONS:
+                    self.err(f"{lw}.activation 不支持：{activation}")
+                    ok = False
+                if not ok:
+                    return
+                out_h = (height + 2 * padding - kernel) // stride + 1
+                out_w = (width + 2 * padding - kernel) // stride + 1
+                if out_h <= 0 or out_w <= 0:
+                    self.err(f"{lw} 输出尺寸无效")
+                    return
+                expected_floats += out_ch * (channels * kernel * kernel + 1)
+                channels, height, width = out_ch, out_h, out_w
+            elif op in ("maxpool", "avgpool"):
+                if flattened:
+                    self.err(f"{lw} 池化层不能出现在 flatten 之后")
+                    return
+                size = layer.get("size")
+                stride = layer.get("stride", 0)
+                if isinstance(stride, int) and stride == 0:
+                    stride = size
+                if not isinstance(size, int) or not 1 <= size <= 4 or not isinstance(stride, int) or not 1 <= stride <= 4:
+                    self.err(f"{lw}.size/stride 不合法")
+                    return
+                out_h = (height - size) // stride + 1
+                out_w = (width - size) // stride + 1
+                if out_h <= 0 or out_w <= 0:
+                    self.err(f"{lw} 输出尺寸无效")
+                    return
+                height, width = out_h, out_w
+            elif op == "global_pool":
+                if flattened:
+                    self.err(f"{lw} global_pool 不能出现在 flatten 之后")
+                    return
+                mode = str(layer.get("mode", "avg")).strip().lower() or "avg"
+                if mode not in ("avg", "max"):
+                    self.err(f"{lw}.mode 仅支持 avg / max")
+                    return
+                height, width = 1, 1
+            elif op == "dropout":
+                pass
+            elif op == "flatten":
+                if flattened:
+                    self.err(f"{where} 重复 flatten")
+                    return
+                flattened = True
+                vector_size = channels * height * width
+            elif op == "dense":
+                if not flattened:
+                    self.err(f"{lw} dense 层前必须 flatten")
+                    return
+                out_size = layer.get("out_size")
+                activation = str(layer.get("activation", "linear")).strip().lower() or "linear"
+                if not isinstance(out_size, int) or not 1 <= out_size <= 1024:
+                    self.err(f"{lw}.out_size 必须是 1-1024 的整数")
+                    return
+                if activation not in ACTIVATIONS:
+                    self.err(f"{lw}.activation 不支持：{activation}")
+                    return
+                in_size = output_size if output_size > 0 else vector_size
+                expected_floats += out_size * (in_size + 1)
+                output_size = out_size
+            else:
+                self.err(f"{lw} 不支持的 op：{op or '空'}")
+                return
+        if not flattened:
+            self.err(f"{where} 缺少 flatten 层")
+            return
+        expected_output = len(alphabet) if split_slots else char_count * len(alphabet)
+        if output_size != expected_output:
+            mode = "alphabet.length（split_slots 模式）" if split_slots else "char_count × alphabet.length"
+            self.err(f"{where} 的输出维度不是 {mode}（期望 {expected_output}，实际 {output_size}）")
+        raw = m.get("weights_base64")
+        if not is_nonempty_str(raw):
+            return
+        try:
+            data = base64.b64decode(raw, validate=True)
+        except Exception:
+            self.err(f"{where}.weights_base64 不是合法 base64")
+            return
+        if len(data) % 4 != 0:
+            self.err(f"{where}.weights_base64 字节数不是 4 的倍数")
+            return
+        if len(data) > 4 * 1024 * 1024:
+            self.err(f"{where}.weights_base64 超过 4MB")
+            return
+        actual = len(data) // 4
+        if actual != expected_floats:
+            self.err(f"{where}.weights_base64 权重数量不匹配：期望 {expected_floats}，实际 {actual}")
+
     def check(self):
         d = self.data
         if not isinstance(d, dict):
@@ -393,16 +539,32 @@ class Checker:
                         self.err(f"{w}.alphabet 有重复字符")
                     if not isinstance(m.get("char_count"), int) or not 1 <= m["char_count"] <= 8:
                         self.err(f"{w}.char_count 必须是 1-8 的整数")
-                    for k, lo, hi in (("margin_x", 0, 256), ("pad", 0, 32), ("top", 0, 64), ("bottom", 0, 64)):
-                        v = m.get(k, 0)
-                        if not isinstance(v, int) or not lo <= v <= hi:
-                            self.err(f"{w}.{k} 必须是 {lo}-{hi} 的整数")
+                    preprocess = m.get("preprocess")
+                    if preprocess is not None:
+                        if not isinstance(preprocess, dict):
+                            self.err(f"{w}.preprocess 必须是对象")
+                        else:
+                            for key in ("invert", "auto_contrast"):
+                                if key in preprocess and not isinstance(preprocess[key], bool):
+                                    self.err(f"{w}.preprocess.{key} 必须是布尔值")
+                            if "threshold" in preprocess:
+                                th = preprocess["threshold"]
+                                if not (th == "otsu" or (isinstance(th, int) and not isinstance(th, bool) and 0 <= th <= 255)):
+                                    self.err(f"{w}.preprocess.threshold 仅支持 0-255 或 otsu")
+                    model_type = str(m.get("type", "linear_char")).strip() or "linear_char"
+                    if model_type == "linear_char":
+                        for k, lo, hi in (("margin_x", 0, 256), ("pad", 0, 32), ("top", 0, 64), ("bottom", 0, 64)):
+                            v = m.get(k, 0)
+                            if not isinstance(v, int) or not lo <= v <= hi:
+                                self.err(f"{w}.{k} 必须是 {lo}-{hi} 的整数")
+                    elif model_type == "cnn_char":
+                        self.check_cnn_captcha_model(w, m)
+                    else:
+                        self.err(f"{w}.type 不支持：{model_type}（支持 linear_char / cnn_char）")
                     if not is_nonempty_str(m.get("weights_base64")):
                         self.err(f"{w} 缺少 weights_base64")
                     elif len(m["weights_base64"]) > 6_000_000:
                         self.err(f"{w}.weights_base64 过大（总包需 < 1MB 才适合下发）")
-                    if str(m.get("type", "linear_char")) != "linear_char":
-                        self.err(f"{w}.type 目前只支持 linear_char")
 
         login = d.get("login")
         if login is not None:

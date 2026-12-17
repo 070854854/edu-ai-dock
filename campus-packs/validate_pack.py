@@ -26,6 +26,9 @@ BUILTIN_FUNCS = {
     "captcha", "toMap",
     "reverse", "base64Encode", "base64Decode", "hexEncode", "hexDecode",
     "aesCbcEncrypt", "aesCbcDecrypt", "rsaEncrypt", "randomString",
+    "sha1", "sha256", "aesEcbEncrypt", "aesEcbDecrypt",
+    "desEcbEncrypt", "desEcbDecrypt", "desCbcEncrypt", "desCbcDecrypt",
+    "tripleDesEcbEncrypt", "tripleDesEcbDecrypt", "tripleDesCbcEncrypt", "tripleDesCbcDecrypt",
 }
 LAMBDA_RE = re.compile(r"\bfn\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)")
 LOCAL_BINDING_RE = re.compile(r"\blet\s+([A-Za-z_][A-Za-z0-9_]*)\s*=")

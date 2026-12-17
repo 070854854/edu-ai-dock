@@ -427,6 +427,9 @@ campus-packs/
   - 页面/表格：`htmlGrid(html[, selector])`（展开 HTML 表格，处理 `rowspan`/`colspan`，返回 `{ row, col, text, html }`）`htmlGrids(html)` `largestRows(body)`
   - 教务：`sections(parts, range)` `weekRanges(text)`（解析 `1-8,10周`、`1-16(周)`、`1-15单,2-16双` 等，无法识别的分段跳过、保留其余有效周次）`md5` `base36` `urlEncode(text[, charset])` `toMap` `today()`
   - 编码/加密：`reverse(text)` `base64Encode` `base64Decode` `hexEncode` `hexDecode` `aesCbcEncrypt(text, key, iv)`（AES-128/192/256 CBC + PKCS7，key/iv 为 UTF-8 文本、iv 须 16 字节，输出 Base64）`aesCbcDecrypt(base64, key, iv)` `rsaEncrypt(text, publicKeyBase64)`（RSA PKCS#1 v1.5，输出 Base64；公钥为 Base64 DER，接受 X.509 SubjectPublicKeyInfo 或裸 PKCS#1 RSAPublicKey，支持 1024–4096 位模数；用于登录页动态下发公钥加密密码，如派拉 esc-sso `doLogin`）`randomString(chars, length)`
+  - 哈希：`sha1(text)` `sha256(text)`（输出小写 hex；`md5` 见「教务」行）
+  - AES-ECB：`aesEcbEncrypt(text, key)` `aesEcbDecrypt(base64, key)`（AES-128/192/256 ECB + PKCS7，key 为 UTF-8 文本 16/24/32 字节，输出 Base64）
+  - DES / 3DES：`desEcbEncrypt(text, key)` `desCbcEncrypt(text, key, iv)` `tripleDesEcbEncrypt(text, key)` `tripleDesCbcEncrypt(text, key, iv)` 及对应 `*Decrypt(base64, key[, iv])`（PKCS7；DES key 8 字节、3DES key 16/24 字节（16 字节为 K1K2K1）、CBC iv 8 字节，均为 UTF-8 文本，输出 Base64；3DES 为 EDE 顺序）
   - 验证码：`captcha(imageBytes, modelName)`
 
 ## 6. 开发与提交流程

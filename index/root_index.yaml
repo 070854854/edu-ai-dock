@@ -13,6 +13,10 @@ schools:
     name: "安徽科技工程大学"
     initial: "A"
 
+  - id: "WDU"
+    name: "安徽文达信息工程学院"
+    initial: "A"
+
   - id: "BUCEA"
     name: "北京建筑大学"
     initial: "B"
@@ -95,6 +99,10 @@ schools:
 
   - id: "FJCPC"
     name: "福建船政交通职业学院"
+    initial: "F"
+
+  - id: "FSPT"
+    name: "佛山职业技术学院"
     initial: "F"
 
   - id: "NUIT"
@@ -505,6 +513,10 @@ schools:
     name: "东北农业大学"
     initial: "D"
 
+  - id: "DUT"
+    name: "大连理工大学"
+    initial: "D"
+
   - id: "GXQGJX"
     name: "广西轻工技师学院"
     initial: "G"
@@ -513,8 +525,32 @@ schools:
     name: "广东碧桂园职业学院"
     initial: "G"
 
+  - id: "GDIT"
+    name: "广东科学技术职业学院"
+    initial: "G"
+
+  - id: "GDPZ"
+    name: "广东培正学院"
+    initial: "G"
+
+  - id: "GZTZY"
+    name: "广州体育职业技术学院"
+    initial: "G"
+
+  - id: "GZASC"
+    name: "广州应用科技学院"
+    initial: "G"
+
   - id: "HENAU"
     name: "河南农业大学"
+    initial: "H"
+
+  - id: "HAUE"
+    name: "河南工程学院"
+    initial: "H"
+
+  - id: "HFUE"
+    name: "合肥经济学院"
     initial: "H"
 
   - id: "SCPCFE"
@@ -527,6 +563,14 @@ schools:
 
   - id: "SCEMI"
     name: "四川机电职业技术学院"
+    initial: "S"
+
+  - id: "STBU"
+    name: "四川工商学院"
+    initial: "S"
+
+  - id: "SCTBC"
+    name: "四川工商职业技术学院"
     initial: "S"
 
   - id: "CPPU"

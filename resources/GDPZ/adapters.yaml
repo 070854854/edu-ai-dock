@@ -1,0 +1,8 @@
+adapters:
+  - adapter_id: "GDPZ_01"
+    adapter_name: "广东培正学院GDPZ"
+    category: "BACHELOR_AND_ASSOCIATE"
+    asset_js_path: "gdpz.js"
+    import_url: "https://qzjw.peizheng.edu.cn"
+    maintainer: "Nexio课程表"
+    description: "脚本会自动读取学年学期与整学期课表。作息未包含，使用默认时间。导入前会二次确认。"

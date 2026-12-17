@@ -1,0 +1,8 @@
+adapters:
+  - adapter_id: "DUT_01"
+    adapter_name: "大连理工大学DUT"
+    category: "BACHELOR_AND_ASSOCIATE"
+    asset_js_path: "dut.js"
+    import_url: "https://webvpn.dlut.edu.cn/https/57787a7876706e323032336b657940246817100cfd0fdd4aa659ee7694bf9069de28/tp/#act=sems-tp-nup_29827717&randomx=0.9081429157691725"
+    maintainer: "Nexio课程表"
+    description: "教务系统课表适配。登录后直接点导入即可，不需要手动进入课表页；脚本会自动读取学年学期、整学期课表与作息节次。导入前会二次确认。"

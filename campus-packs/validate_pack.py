@@ -22,7 +22,7 @@ BUILTIN_FUNCS = {
     "len", "str", "int", "charAt", "charCodeAt", "substring", "padStart", "takeLast", "chunk",
     "join", "map", "range", "md5", "base36", "pick", "largestRows", "sections", "weekRanges",
     "trim", "replace", "today", "has", "max", "min", "filter", "stripTags", "regexFirst", "regexAll",
-    "contains", "split", "flatMap", "indexOf", "htmlGrid", "htmlGrids", "zfSchedule", "regexReplace", "urlEncode",
+    "contains", "split", "flatMap", "indexOf", "htmlGrid", "htmlGrids", "regexReplace", "urlEncode",
     "captcha", "toMap",
 }
 LAMBDA_RE = re.compile(r"\bfn\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)")

@@ -4,7 +4,7 @@
 
 | 用户诉求 | 任务线 | 交付物 | 必读指南 |
 |---|---|---|---|
-| 「适配 XX 学校」，给教务网址 + 账号密码 | **校园功能包**（默认） | `campus-packs/packs/<id>.json` + `campus-packs/index.json` 条目（验收测试/引擎联调由集成方完成） | **完整阅读 `campus-packs/AGENTS.md`，严格按其步骤执行** |
+| 「适配 XX 学校」，给教务网址 + 账号密码 | **校园功能包**（默认） | `campus-packs/packs/<id>.json` + `campus-packs/index.json` 条目（验收测试/引擎联调由集成方完成） | **完整阅读 `campus-packs/AGENTS.md`，严格按其步骤执行**；协议见 `campus-packs/docs/protocol.md`，按需读 `campus-packs/docs/extensions/` |
 | 明确给出现成 `.js` 脚本，要求规范化/上传/维护 | 拾光导入脚本维护 | `resources/<ID>/` 规范化脚本 + `adapters.yaml` + `index/root_index.yaml` | `AI教务导入脚本规范化流程.md` |
 
 **不要混淆**：

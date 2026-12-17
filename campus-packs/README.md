@@ -184,7 +184,7 @@ campus-packs/
 - 同一次会话里 `Set-Cookie` 自动进入 Cookie 罐并附加到后续请求；显式写了 `Cookie` 请求头时以声明为准。
 - 会话复用：声明了 `login` 的包，引擎按「功能包 id + 凭据指纹（MD5，不存明文密码）」在内存缓存登录后的 Cookie 罐与登录步骤 `outputs`。同一轮刷新课表/成绩/考试只登录一次；`sessionTtlMinutes` 到期自动重登；能力请求返回 401 或 `sessionExpired` 为真（如被重定向回登录页）时清掉该缓存并自动重登一次重试；并发调用同一凭据走单飞互斥，只触发一次登录。预请求 `prepare` 仍每次执行。仅当声明的凭据字段变化时缓存键变化。
 
-多跳登录链（如 WebVPN → 统一身份认证 CAS）：需要逐跳吸收 `Set-Cookie` 的请求加 `"manualRedirect": true`；失败时仍返回登录页 HTML/401 的接口加 `"acceptHttpError": true`，再用 `check`/`message`（可引用 `httpStatus`）判定并给提示。登录密码需要 AES 等加密时用 `aesCbcEncrypt` / `randomString` / `base64Encode` 组合在 `vars` 或 `body` 中计算。
+多跳登录链（如 WebVPN → 统一身份认证 CAS）：需要逐跳吸收 `Set-Cookie` 的请求加 `"manualRedirect": true`；失败时仍返回登录页 HTML/401 的接口加 `"acceptHttpError": true`，再用 `check`/`message`（可引用 `httpStatus`）判定并给提示。登录密码需要 AES 等加密时用 `aesCbcEncrypt` / `randomString` / `base64Encode` 组合在 `vars` 或 `body` 中计算；登录页用 RSA 公钥加密密码时用 `rsaEncrypt(password, publicKey)`（公钥常由 `auth/policy` 等接口动态下发，Base64 DER；派拉 esc-sso 还需把同次响应里的 `publicKeyId` 与密文一起提交，嵌套 JSON 请求体用 `bodyJson`）。
 
 ### 2.5 验证码模型 `captcha_models`
 
@@ -243,6 +243,7 @@ campus-packs/
 | `vars` | 否 | 请求内顺序求值的局部变量，供 `url`/`headers`/`body` 引用 |
 | `headers` | 否 | 请求头，值是表达式；固定值写成带引号的字符串字面量 |
 | `body` | 否 | 请求参数，值是表达式；`GET` 拼查询串，其余按 `contentType` 编码为表单或 JSON |
+| `bodyJson` | 否 | 整个请求体的结构化表达式（对象/数组字面量或 `toMap`），直接序列化为 JSON 发送，**不做逐值字符串化**，用于嵌套 JSON 接口（如派拉 esc-sso `doLogin` 的 `dataField` 子对象）。声明后优先于 `body`；仅非 GET 且 `contentType` 含 json 时生效 |
 | `contentType` | 否 | 默认 `application/x-www-form-urlencoded` |
 | `raw` | 否 | 默认 `false`；`true` 时响应不解析 JSON，直接作为纯文本 `body`（用于 HTML 页面） |
 | `charset` | 否 | 响应字符集（如 `gbk`）；为空时自动从响应前 4 KB 的 `charset=…` 识别；表单请求也用该字符集做中文百分号编码 |
@@ -425,7 +426,7 @@ campus-packs/
   - 正则：`regexFirst(text, pattern[, group])` `regexAll(...)` `regexReplace(text, pattern, replacement)`（默认取第 1 个捕获组，无捕获组取整段）
   - 页面/表格：`htmlGrid(html[, selector])`（展开 HTML 表格，处理 `rowspan`/`colspan`，返回 `{ row, col, text, html }`）`htmlGrids(html)` `largestRows(body)`
   - 教务：`sections(parts, range)` `weekRanges(text)`（解析 `1-8,10周`、`1-16(周)`、`1-15单,2-16双` 等，无法识别的分段跳过、保留其余有效周次）`md5` `base36` `urlEncode(text[, charset])` `toMap` `today()`
-  - 编码/加密：`reverse(text)` `base64Encode` `base64Decode` `hexEncode` `hexDecode` `aesCbcEncrypt(text, key, iv)`（AES-128/192/256 CBC + PKCS7，key/iv 为 UTF-8 文本、iv 须 16 字节，输出 Base64）`aesCbcDecrypt(base64, key, iv)` `randomString(chars, length)`
+  - 编码/加密：`reverse(text)` `base64Encode` `base64Decode` `hexEncode` `hexDecode` `aesCbcEncrypt(text, key, iv)`（AES-128/192/256 CBC + PKCS7，key/iv 为 UTF-8 文本、iv 须 16 字节，输出 Base64）`aesCbcDecrypt(base64, key, iv)` `rsaEncrypt(text, publicKeyBase64)`（RSA PKCS#1 v1.5，输出 Base64；公钥为 Base64 DER，接受 X.509 SubjectPublicKeyInfo 或裸 PKCS#1 RSAPublicKey，支持 1024–4096 位模数；用于登录页动态下发公钥加密密码，如派拉 esc-sso `doLogin`）`randomString(chars, length)`
   - 验证码：`captcha(imageBytes, modelName)`
 
 ## 6. 开发与提交流程

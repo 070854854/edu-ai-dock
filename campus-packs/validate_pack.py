@@ -25,7 +25,7 @@ BUILTIN_FUNCS = {
     "contains", "split", "flatMap", "indexOf", "htmlGrid", "htmlGrids", "regexReplace", "urlEncode",
     "captcha", "toMap",
     "reverse", "base64Encode", "base64Decode", "hexEncode", "hexDecode",
-    "aesCbcEncrypt", "aesCbcDecrypt", "randomString",
+    "aesCbcEncrypt", "aesCbcDecrypt", "rsaEncrypt", "randomString",
 }
 LAMBDA_RE = re.compile(r"\bfn\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)")
 LOCAL_BINDING_RE = re.compile(r"\blet\s+([A-Za-z_][A-Za-z0-9_]*)\s*=")
@@ -132,6 +132,15 @@ class Checker:
         for k in ("raw", "binary", "manualRedirect", "acceptHttpError"):
             if k in req and not isinstance(req[k], bool):
                 self.err(f"{where}.request.{k} 必须是 true/false")
+        if "bodyJson" in req and req["bodyJson"] is not None:
+            if not is_nonempty_str(req["bodyJson"]):
+                self.err(f"{where}.request.bodyJson 必须是非空字符串表达式")
+            else:
+                self.expr(req["bodyJson"], f"{where}.request.bodyJson")
+                if method == "GET":
+                    self.err(f"{where}.request.bodyJson 仅支持非 GET 请求")
+                if "json" not in str(req.get("contentType", "")).lower():
+                    self.err(f"{where}.request.bodyJson 需要 contentType 含 json")
         for key in ("vars", "body", "headers"):
             val = req.get(key)
             if val is None:

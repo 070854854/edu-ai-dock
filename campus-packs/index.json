@@ -287,6 +287,29 @@
         }
       ],
       "path": "packs/lyu.json"
+    },
+    {
+      "id": "xupt",
+      "name": "西安邮电大学教务",
+      "description": "西安邮电大学正方教务 V9：统一身份认证账号密码自动登录（esc-sso RSA 加密 + CAS 回跳），自动推断当前学年学期（空课表自动回退候选学期），支持学期课表（含校历开学日与节次作息）、全学期成绩查询与学分汇总、当前学期考试安排。",
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "成绩查询"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        }
+      ],
+      "path": "packs/xupt.json"
     }
   ]
 }

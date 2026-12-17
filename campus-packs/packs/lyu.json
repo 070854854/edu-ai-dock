@@ -2,14 +2,14 @@
   "protocol_version": 2,
   "id": "lyu",
   "name": "临沂大学教务（WebVPN）",
-  "description": "临沂大学正方教务 V9，经 WebVPN 访问：填写统一身份认证学号与密码自动登录（WebVPN enlink 动态密钥 AES 加密 → 统一身份认证 CAS salt 加密 → 进入教务），自动按日期推断当前学年学期（空课表时按页面候选学期回退，也可手动指定），支持学期课表（含校历开学日）、全学期成绩查询（自动分页，学分跨学期累计）与当前学期考试安排。",
-  "version": "1.2.0",
+  "description": "临沂大学正方教务 V9（WebVPN）：学号密码自动登录，自动推断当前学年学期（空课表自动回退候选学期），支持学期课表（含校历开学日与总周数）、全学期成绩查询与学分汇总、当前学期考试安排。",
+  "version": "1.3.0",
   "maintainer": "NexioSchedule",
   "category": "school",
   "fields": [
     {
       "key": "username",
-      "label": "学号（统一身份认证账号）",
+      "label": "学号",
       "kind": "text",
       "required": true,
       "default": "",
@@ -17,7 +17,7 @@
     },
     {
       "key": "password",
-      "label": "密码（统一身份认证密码）",
+      "label": "密码",
       "kind": "secret",
       "required": true,
       "default": "",
@@ -25,34 +25,10 @@
     },
     {
       "key": "baseUrl",
-      "label": "教务地址（WebVPN 内嵌入口）",
+      "label": "教务地址",
       "kind": "url",
       "required": true,
       "default": "https://sdp.lyu.edu.cn/https/webvpn3146b55e2aeee09087ebc4ebe6dbd770/jwglxt",
-      "group": "教务设置"
-    },
-    {
-      "key": "xnm",
-      "label": "学年起始年（留空按日期自动推断）",
-      "kind": "text",
-      "required": false,
-      "default": "",
-      "group": "教务设置"
-    },
-    {
-      "key": "xqm",
-      "label": "学期代码（3=第一学期，12=第二学期，留空按日期自动推断）",
-      "kind": "text",
-      "required": false,
-      "default": "",
-      "group": "教务设置"
-    },
-    {
-      "key": "weeks",
-      "label": "总周数",
-      "kind": "text",
-      "required": false,
-      "default": "20",
       "group": "教务设置"
     }
   ],
@@ -64,12 +40,11 @@
     "year": "let y = substring(today(), 0, 4); let m = int(substring(today(), 5, 7)); m >= 8 ? y : str(int(y) - 1)",
     "termNo": "let m = int(substring(today(), 5, 7)); m >= 8 ? '3' : '12'",
     "selectValue": "fn(html, id) { let block = regexFirst(html, \"<select[^>]*id\\\\s*=\\\\s*[\\\"']\" + id + \"[\\\"'][\\\\s\\\\S]*?</select>\", 0); let opt = regexFirst(block, '<option[^>]*selected[^>]*>', 0); let v1 = regexFirst(opt, 'value\\\\s*=\\\\s*\"([^\"]*)\"', 1); let v = len(v1) > 0 ? v1 : regexFirst(opt, \"value\\\\s*=\\\\s*'([^']*)'\", 1); trim(v) }",
-    "xnmValue": "len(trim(str(xnm))) > 0 ? trim(str(xnm)) : year",
-    "xqmValue": "len(trim(str(xqm))) > 0 ? trim(str(xqm)) : termNo",
+    "xnmValue": "year",
+    "xqmValue": "termNo",
     "termName": "xnmValue + '-' + xqmValue",
-    "autoMode": "len(trim(str(xnm))) == 0 && len(trim(str(xqm))) == 0",
     "selectOptions": "fn(html, id) { let block = regexFirst(html, \"<select[^>]*id\\\\s*=\\\\s*[\\\"']\" + id + \"[\\\"'][\\\\s\\\\S]*?</select>\", 0); filter(map(regexAll(block, \"<option[^>]*value\\\\s*=\\\\s*[\\\"']?([^\\\"'>\\\\s]*)[\\\"']?\", 1), fn(v) { trim(v) }), fn(v) { len(v) > 0 }) }",
-    "fallbackTerms": "autoMode ? flatMap(xqmOptions, fn(q) { trim(str(q)) == xqmValue ? [] : [{'xnm': year, 'xqm': trim(str(q))}] }) : []"
+    "fallbackTerms": "flatMap(xqmOptions, fn(q) { trim(str(q)) == xqmValue ? [] : [{'xnmValue': year, 'xqmValue': trim(str(q))}] })"
   },
   "login": {
     "attempts": 1,
@@ -278,6 +253,10 @@
         [
           "semesterStartDate",
           "let list = body; let hit = filter(list, fn(x) { str(pick(x, ['zs'])) == '1' || str(pick(x, ['zsmc'])) == '1' }); let first = len(hit) > 0 ? hit[0] : (len(list) > 0 ? list[0] : toMap([])); let rq = str(pick(first, ['rq'])); let d = regexFirst(rq, '\\\\d{4}-\\\\d{2}-\\\\d{2}', 0); len(d) > 0 ? d : regexFirst(str(pick(first, ['zcrq'])), '(\\\\d{4}-\\\\d{2}-\\\\d{2})', 1)"
+        ],
+        [
+          "weekCount",
+          "let n = len(body); n > 0 ? n : 20"
         ]
       ]
     }
@@ -318,7 +297,7 @@
       "once": true,
       "probe": false,
       "mergeAdjacent": true,
-      "totalWeeks": "int(weeks)",
+      "totalWeeks": "int(weekCount)",
       "term": "termName",
       "maxSections": "14",
       "startDate": "trim(str(semesterStartDate))",

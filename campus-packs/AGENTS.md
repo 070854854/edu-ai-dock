@@ -48,7 +48,8 @@ A 真实浏览器侦察登录 → B 抓课表（含学期/周次/合并语义）
 | 密码用 AES-CBC 加密（key/iv 来自接口动态返回或页面隐藏字段，或「随机前缀 + 密码」再 AES-CBC，如正方 CAS `pwdEncryptSalt`、WebVPN enclient） | 用 `aesCbcEncrypt(text, key, iv)` + `base64Encode`/`hexEncode`/`randomString` 写 `login` 自动登录 |
 | 多跳：门户/WebVPN → SSO → CAS → 教务，每跳 302 且中间 Set-Cookie 必须携带 | 请求加 `"manualRedirect": true` 每跳重新计算 Cookie；跨段用 `login.steps` 或 `login` + `prepare`，`acceptHttpError: true` 读取 401 错误页，成功判定用登录后页面特征 |
 | 登录后接口需要 token/当前学期/隐藏字段 | 在 `prepare` 或 `login.steps` 里先请求并 `outputs` |
-| 图形验证码无可用权重模型、滑块/点选、短信、RSA 等引擎无原语的加密、混淆到无法还原的 JS | **转 Cookie 模式**（第 4 节） |
+| 密码用标准 RSA 加密（公钥可从登录页/接口取得，如正方 esc-sso RSA-1024） | 用 `rsaEncrypt(text, publicKey)` 写 `login` 自动登录；引擎尚无该原语时按阶段 D 先扩展（通用实现 + 单测 + README/validator 登记），**不算受阻** |
+| 图形验证码无可用权重模型、滑块/点选、短信、无法通用实现的加密（SM2/SM4、多轮混淆）、混淆到无法还原的 JS | **转 Cookie 模式**（第 4 节） |
 
 4. **WebVPN / 网关类教务的坑**：
    - `baseUrl` 必须是浏览器地址栏里真正可用的入口（含 `/https/webvpn<哈希>/jwglxt` 前缀）；去掉前缀后未登录常是 302 → 404；
@@ -150,7 +151,7 @@ python3 validate_pack.py packs/<id>.json
    - `fields` 加 `{ "key": "cookie", "label": "登录后的 Cookie", "kind": "secret", "required": true }`；
    - 无需 `login`，所有能力请求头加 `"Cookie": "trim(cookie)"`；
    - 仍可交付 `timetable` 能力。
-2. **密码加密用引擎没有的原语（RSA、SM2/SM4、多轮混淆）或混淆到无法还原的 JS**：转 Cookie 模式，不反混淆脚本。
+2. **公钥可得的标准 RSA 不算受阻**：按阶段 D 扩展通用 `rsaEncrypt` 原语（纯 Kotlin、跨平台、带单测、登记 README/validator）后写自动登录，已有则直接复用。只有**无法通用实现的加密（SM2/SM4、多轮混淆）或混淆到无法还原的 JS**才转 Cookie 模式，不反混淆脚本。
 3. **统一身份认证/CAS 出现强制图形验证码或风控**：功能包无法自动过验证码，此时可保留账号密码自动登录并在失败时提示，或将 Cookie 作为兜底字段；在文档/回复里说明限制。
 4. **接口在 iframe/复杂 JS 中找不到**：在页面源码搜课表数据 JSON（如 `var kb =`），用 `raw: true` 提取；仍不行就停止并说明无法纯 HTTP 适配。
 

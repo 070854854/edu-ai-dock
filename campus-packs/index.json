@@ -337,7 +337,7 @@
     {
       "id": "gxcme",
       "name": "广西机电职业技术学院教务（WebVPN）",
-      "description": "广西机电职业技术学院正方教务 V9：登录后导入 Cookie 即可同步学期课表、查询全学期成绩与考试安排。",
+      "description": "广西机电职业技术学院正方教务 V9：登录教务系统后导入 Cookie，即可同步学期课表、查询全学期成绩与考试安排。",
       "version": "1.0.0",
       "maintainer": "NexioSchedule",
       "category": "school",

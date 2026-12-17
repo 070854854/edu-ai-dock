@@ -111,14 +111,14 @@
    - 会话复用引擎内置（同凭据跨能力只登录一次），按需配 `sessionTtlMinutes`/`sessionExpired`；
    - 验证码用 `captcha(body, '模型名')`，权重放 `captcha_models`；
    - `grades`/`exams`/`credits` 的 `id` 必须用这三个名字。
-3. **只用已有原语**（md5/sha1/sha256、AES-CBC/ECB、DES/3DES、RSA、Base64/Hex、htmlGrids/regexAll 等，清单见 `README.md` 与 `validate_pack.py`），不重复造。确实缺通用原语时**不要自行扩展引擎**：降级 Cookie 或在汇报中列为待办，说明缺哪个原语、期望语义。
+3. **只用已有原语**（md5/sha1/sha256、AES-CBC/ECB、DES/3DES、RSA、Base64/Hex、htmlGrids/regexAll 等，清单见 `README.md` 与 `campus_expr.py` 的 `BUILTIN_NAMES`），不重复造。确实缺通用原语时**不要自行扩展引擎**：降级 Cookie 或在汇报中列为待办，说明缺哪个原语、期望语义。
 4. `index.json` 追加摘要，`path` 为 `packs/<id>.json`，`version` 与包一致。
 
 **本步产出**：`packs/<id>.json` + `index.json` 条目（缺原语时附待办说明）。
 
 ### 第 6 步：校验与真实账号实测
 
-1. `python3 validate_pack.py`（或只校验 `packs/<id>.json`）确保通过。
+1. `python3 validate_pack.py`（或只校验 `packs/<id>.json`）确保通过。校验已接入引擎表达式镜像 `campus_expr.py`：用真实解析器判语法、真实求值判 `row.weeks` 是否产出列表（非列表会被引擎静默丢弃）、自由变量分析判 `check` 是否引用了本步才算出的 outputs（字段/defs/前序 outputs/`body`/`finalUrl`/`httpStatus` 不算）。**`campus_expr.py` 是客户端引擎的逐语义镜像，禁止修改**；可用它本地真实求值核对表达式，如 `python3 campus_expr.py "weekRanges(pick(row,['zcd']))" --env '{"row":{"zcd":"1-8,10"}}'`。
 2. 用真实账号做 HTTP 实测复核（浏览器或临时 HTTP 脚本，凭据只经环境变量/内存注入，跑完即删）：登录链每跳、课表/成绩/考试接口各请求一次，把真实响应与包内 check/rows 语义逐条人工核对——星期/节次/周次/课程名、term/totalWeeks/startDate、成绩条数、考试条数与官方页面一致，周次须为列表且范围正确。拿不到非空数据的项目如实标注。临时脚本/验证码图片/日志清理，确认仓库无凭据残留。
 3. 引擎联调（testLogin→课表→成绩→考试）、验收测试、应用内验收由集成方在客户端仓库执行，**不由你操作**；把真实响应样例、期望 term/totalWeeks/startDate/各能力条数、已核对的解析语义整理成交接说明，标注空数据未验证项与缺原语待办。
 

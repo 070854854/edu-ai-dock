@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""静态校验校园功能包 JSON（与 NexioSchedule CampusPackParser 的关键约束保持一致）。
+"""校验校园功能包 JSON（与 NexioSchedule CampusPackParser 的关键约束保持一致）。
+
+表达式校验不再靠静态猜测：本脚本导入 campus_expr.py（客户端 CampusExpr/CampusCrypto
+的逐语义镜像，真实可跑），用真实解析器判定语法、用真实求值判定 row.weeks 是否产出列表、
+用自由变量分析判定 check 是否引用了本步才算出的 outputs。campus_expr.py 不可修改。
 
 用法：
     python3 validate_pack.py                 # 校验 index.json 与 packs/ 下所有包
@@ -11,83 +15,33 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import campus_expr
+
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 FIELD_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,31}$")
 DEF_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 METHODS = {"GET", "POST", "PUT", "DELETE"}
 CATEGORIES = {"school", "tool"}
 
-# 与 CampusExpr.kt 的 CampusBuiltins.names 保持一致（内置函数改名/增删时同步这里）
-BUILTIN_FUNCS = {
-    "len", "str", "int", "charAt", "charCodeAt", "substring", "padStart", "takeLast", "chunk",
-    "join", "map", "range", "md5", "base36", "pick", "largestRows", "sections", "weekRanges",
-    "trim", "replace", "today", "has", "max", "min", "filter", "stripTags", "regexFirst", "regexAll",
-    "contains", "split", "flatMap", "indexOf", "htmlGrid", "htmlGrids", "regexReplace", "urlEncode",
-    "captcha", "toMap",
-    "reverse", "base64Encode", "base64Decode", "hexEncode", "hexDecode",
-    "aesCbcEncrypt", "aesCbcDecrypt", "rsaEncrypt", "randomString",
-    "sha1", "sha256", "aesEcbEncrypt", "aesEcbDecrypt",
-    "desEcbEncrypt", "desEcbDecrypt", "desCbcEncrypt", "desCbcDecrypt",
-    "tripleDesEcbEncrypt", "tripleDesEcbDecrypt", "tripleDesCbcEncrypt", "tripleDesCbcDecrypt",
-}
-LAMBDA_RE = re.compile(r"\bfn\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)")
-LOCAL_BINDING_RE = re.compile(r"\blet\s+([A-Za-z_][A-Za-z0-9_]*)\s*=")
+# 运行时注入的变量（与 CampusPackRuntime stepEnv 一致）：响应体/最终地址/状态码
+RUNTIME_VARS = {"body", "finalUrl", "httpStatus"}
+# contains(变量, '字面量') 的第二参数字面量（用于 HTML/JS 片段空格敏感提醒）
+CONTAINS_LITERAL_RE = re.compile(
+    r"""contains\s*\(\s*[^,()]+?\s*,\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
+)
+_STR_LITERAL_RE = re.compile(r"'([^']*)'|\"([^\"]*)\"")
 
 
-def expr_syntax_problems(expr, def_names):
-    """表达式静态检查：字符串/括号是否配平、调用的函数是否内置或包内 defs 声明。"""
-    problems = []
-    n = len(expr)
-    i = 0
-    stack = []
-    calls = []
-    while i < n:
-        c = expr[i]
-        if c in "'\"":
-            quote = c
-            i += 1
-            closed = False
-            while i < n:
-                ch = expr[i]
-                if ch == "\\":
-                    i += 2
-                    continue
-                if ch == quote:
-                    i += 1
-                    closed = True
-                    break
-                i += 1
-            if not closed:
-                problems.append("字符串未闭合")
-                return problems
-            continue
-        if c in "([{":
-            stack.append((c, i))
-        elif c in ")]}":
-            pair = {")": "(", "]": "[", "}": "{"}[c]
-            if not stack or stack[-1][0] != pair:
-                problems.append(f"括号不匹配：位置 {i} 的 {c}")
-                return problems
-            stack.pop()
-        elif c.isalpha() or c == "_":
-            start = i
-            while i < n and (expr[i].isalnum() or expr[i] == "_"):
-                i += 1
-            name = expr[start:i]
-            j = i
-            while j < n and expr[j].isspace():
-                j += 1
-            if j < n and expr[j] == "(":
-                calls.append((name, start))
-            continue
-        i += 1
-    if stack:
-        problems.append(f"括号未闭合：{stack[-1][0]}（位置 {stack[-1][1]}）")
-    allowed = BUILTIN_FUNCS | set(def_names) | set(LAMBDA_RE.findall(expr)) | set(LOCAL_BINDING_RE.findall(expr)) | {"fn"}
-    for name, pos in calls:
-        if name not in allowed:
-            problems.append(f"未知函数 {name}（位置 {pos}）")
-    return problems
+def html_fragment_literals(expr):
+    """挑出 contains 里疑似 HTML/JS 结构片段的字面量（带括号引号或逗号引号相邻），
+    这类用字面量匹配易因真实页面空格/换行不同而静默失败，建议改容空格正则。"""
+    hits = []
+    for m in CONTAINS_LITERAL_RE.finditer(expr):
+        lit = m.group(1)[1:-1]
+        if re.search(r"\([^)]*[\"']", lit) or re.search(r"[\"']\s*,\s*[\"']", lit):
+            hits.append(lit)
+    return hits
 
 
 def is_nonempty_str(v):
@@ -101,6 +55,9 @@ class Checker:
         self.errors = errors
         self.warnings = warnings
         self.def_names = set()
+        self.defs_src = {}
+        self.field_keys = set()
+        self._html_warned = set()
 
     def err(self, msg):
         self.errors.append(f"{self.path}: {msg}")
@@ -111,8 +68,33 @@ class Checker:
     def expr(self, value, where):
         if not is_nonempty_str(value):
             return
-        for problem in expr_syntax_problems(value, self.def_names):
-            self.err(f"{where} 表达式语法错误：{problem}")
+        # 真实解析器判定语法（与引擎一致：整数字面量、字符串转义、括号配平等）
+        try:
+            campus_expr.parse(value)
+        except campus_expr.ExprError as e:
+            self.err(f"{where} 表达式语法错误：{e}")
+            return
+        for lit in html_fragment_literals(value):
+            if lit not in self._html_warned:
+                self._html_warned.add(lit)
+                self.warn(f"{where} contains 字面量 {lit!r} 疑似 HTML/JS 片段，建议改容空格正则（regexFirst + \\s*），真实页面空格/换行可能不一致")
+
+    def weeks_yields_list(self, expr):
+        """用样例 row 真实求值 row.weeks，判断结果是否为列表。
+        引擎按 `as? List<*> ?: emptyList` 消费：非列表（如 pick 直接返回字符串）会被静默丢弃。
+        weekRanges(pick(...)) 仍产出列表，合法；样例数据不足以求值时不报错。"""
+        row = {}
+        for a, b in _STR_LITERAL_RE.findall(expr):
+            row[a or b] = [1, 2, 3]
+        env = {"row": row, "body": "", "finalUrl": "", "httpStatus": 200,
+               "week": 1, "page": 1, "pageSize": 100, "maxSections": 12,
+               "totalWeeks": 20, "term": "1"}
+        env.update({k: "1" for k in self.field_keys})
+        try:
+            val = campus_expr.eval_expr(expr, env, self.defs_src)
+        except Exception:
+            return True
+        return isinstance(val, list)
 
     def req_expr(self, obj, key, where, required=True):
         v = obj.get(key)
@@ -169,6 +151,8 @@ class Checker:
         if not isinstance(steps, list):
             self.err(f"{where} 必须是数组")
             return
+        # 逐步累积可用变量：字段 + defs + 运行时变量 + 前序步骤 outputs
+        avail = set(self.field_keys) | set(self.def_names) | set(RUNTIME_VARS)
         for i, step in enumerate(steps):
             w = f"{where}[{i}]"
             if not isinstance(step, dict):
@@ -200,6 +184,24 @@ class Checker:
                     self.err(f"{w}.{k} 必须是非空表达式字符串")
                 elif k in step:
                     self.expr(step[k], f"{w}.{k}")
+            # check 先于本步 outputs 求值：仅当某变量「只」由本步 outputs 产出、
+            # 且不是字段/defs/前序 outputs/运行时变量时，才是真错误（自由变量分析，排除 lambda/let 绑定）。
+            out_names = set()
+            if isinstance(outputs, dict):
+                out_names = {k for k in outputs if isinstance(k, str)}
+            elif isinstance(outputs, list):
+                for p in outputs:
+                    if isinstance(p, list) and len(p) == 2 and isinstance(p[0], str):
+                        out_names.add(p[0])
+            chk = step.get("check")
+            if is_nonempty_str(chk) and out_names:
+                try:
+                    free = campus_expr.free_variables(chk)
+                except campus_expr.ExprError:
+                    free = set()
+                for name in sorted((free & out_names) - avail):
+                    self.err(f"{w}.check 引用了本步 outputs 变量 {name}：check 先于 outputs 求值，此时取不到该值")
+            avail |= out_names
 
     def check_timetable(self, cap, where):
         self.check_request(cap.get("request"), where)
@@ -235,6 +237,10 @@ class Checker:
         for k in ("name", "code", "group", "teacher", "room", "note", "day", "weeks", "sections"):
             if isinstance(row, dict):
                 self.expr(row.get(k), f"{where}.row.{k}")
+        weeks_expr = row.get("weeks")
+        if is_nonempty_str(weeks_expr) and not self.weeks_yields_list(weeks_expr):
+            self.err(f"{where}.row.weeks 真实求值结果不是列表（引擎按 List 消费，非列表会静默丢弃课程）；"
+                     f"如取周次文本请用 weekRanges(pick(row,[...]))，取列表字段直接 row['weeks']，不要用 pick 直接返回字符串")
         if has_rows and not is_nonempty_str(row.get("day")):
             self.err(f"{where} 平铺模式（rows）需要 row.day")
         if once:
@@ -343,6 +349,8 @@ class Checker:
                 if key in seen:
                     self.err(f"fields key 重复：{key}")
                 seen.add(key)
+                if isinstance(key, str) and FIELD_KEY_RE.match(key):
+                    self.field_keys.add(key)
                 kind = str(f.get("kind", "text")).strip().lower() or "text"
                 if kind not in ("text", "secret", "url"):
                     self.err(f"fields[{i}].kind 不支持：{kind}")
@@ -362,6 +370,8 @@ class Checker:
                         self.err(f"defs.{k} 必须是非空表达式字符串")
                     else:
                         self.expr(v, f"defs.{k}")
+                        if DEF_NAME_RE.match(k):
+                            self.defs_src[k] = v
 
         captcha = d.get("captcha_models")
         if captcha is not None:

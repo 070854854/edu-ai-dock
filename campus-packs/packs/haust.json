@@ -3,7 +3,7 @@
   "id": "haust",
   "name": "河南科技大学教务（WebVPN）",
   "description": "河南科技大学树维教务：学号密码自动登录，自动推断当前学年学期，支持学期课表、全学期成绩查询与考试安排查询。",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "maintainer": "NexioSchedule",
   "category": "school",
   "fields": [

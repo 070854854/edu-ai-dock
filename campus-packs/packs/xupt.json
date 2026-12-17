@@ -3,7 +3,7 @@
   "id": "xupt",
   "name": "西安邮电大学教务",
   "description": "西安邮电大学正方教务 V9：填写统一身份认证账号与密码自动登录，自动按日期推断当前学年学期，支持学期课表、全学期成绩查询与当前学期考试安排。",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "maintainer": "NexioSchedule",
   "category": "school",
   "fields": [

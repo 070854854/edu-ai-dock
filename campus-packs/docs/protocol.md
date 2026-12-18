@@ -212,7 +212,8 @@
 | `alphabet` | 类别表，按权重类别顺序排列，不可重复 |
 | `char_count` | 验证码字符数（1–8） |
 | `margin_x` / `pad` / `top` / `bottom` | 仅 `linear_char`：切字参数：`piece = (width - margin_x) / (2 * char_count)`，单字符窗口宽 `2*piece + 2*pad`，采样行 `top .. height-bottom-1` |
-| `weights_base64` | `linear_char`：`alphabet.length × feature_count` 个 float32（小端）；`feature_count = 1 + (2*piece + 2*pad) * (height - top - bottom)`。`cnn_char`：按 `layers` 顺序连续存放的各层权重与偏置（conv 为 `[out][in][kernel][kernel]` 后接 `[out]` 偏置；dense 为 `[out][in]` 后接 `[out]` 偏置）。总大小 ≤4 MB |
+| `weights_base64` | `linear_char`：`alphabet.length × feature_count` 个权重；`feature_count = 1 + (2*piece + 2*pad) * (height - top - bottom)`。`cnn_char`：按 `layers` 顺序连续存放的各层权重与偏置（conv 为 `[out][in][kernel][kernel]` 后接 `[out]` 偏置；dense 为 `[out][in]` 后接 `[out]` 偏置）；总大小 ≤4 MB |
+| `weights_dtype` | 可选，权重精度：`float32`（默认）或 `float16`（小端半精度，体积减半）；`float16` 按 2 字节/权重存储 |
 | `input_width` / `input_height` | 仅 `cnn_char`：模型输入灰度图尺寸（8–512）；输入图尺寸不同时先做双线性缩放 |
 | `split_slots` | 仅 `cnn_char`，可选布尔值，默认 `false`。为 `true` 时按字符槽横向切成 `char_count` 个宽 `input_width` 的重叠裁剪（窗口起点 `k * (宽 - input_width) / (char_count - 1)`，高 `input_height`），共享同一套权重逐槽推理，每槽输出 `alphabet.length` 个 logits；此时模型最后一层输出维度应为 `alphabet.length` |
 | `layers` | 仅 `cnn_char`：顺序网络层，支持 `conv`（`out_channels` / `kernel` / `stride` / `padding` / `activation`）、`maxpool` / `avgpool`（`size` / 可选 `stride`）、`global_pool`（`mode`: `avg` / `max`）、`dropout`（推理忽略）、`flatten`、`dense`（`out_size` / `activation`）；`activation` 支持 `linear` / `relu` / `leaky_relu` / `sigmoid` / `tanh`；未启用 `split_slots` 时最后一层输出维度必须等于 `char_count × alphabet.length`，启用时等于 `alphabet.length` |

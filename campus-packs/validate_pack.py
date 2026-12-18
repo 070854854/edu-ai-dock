@@ -451,13 +451,15 @@ class Checker:
         except Exception:
             self.err(f"{where}.weights_base64 不是合法 base64")
             return
-        if len(data) % 4 != 0:
-            self.err(f"{where}.weights_base64 字节数不是 4 的倍数")
+        dtype = str(m.get("weights_dtype", "float32")).strip().lower() or "float32"
+        element_size = 2 if dtype == "float16" else 4
+        if len(data) % element_size != 0:
+            self.err(f"{where}.weights_base64 字节数不是 {element_size} 的倍数")
             return
         if len(data) > 4 * 1024 * 1024:
             self.err(f"{where}.weights_base64 超过 4MB")
             return
-        actual = len(data) // 4
+        actual = len(data) // element_size
         if actual != expected_floats:
             self.err(f"{where}.weights_base64 权重数量不匹配：期望 {expected_floats}，实际 {actual}")
 
@@ -561,6 +563,9 @@ class Checker:
                         self.check_cnn_captcha_model(w, m)
                     else:
                         self.err(f"{w}.type 不支持：{model_type}（支持 linear_char / cnn_char）")
+                    weights_dtype = str(m.get("weights_dtype", "float32")).strip().lower() or "float32"
+                    if weights_dtype not in ("float32", "float16"):
+                        self.err(f"{w}.weights_dtype 仅支持 float32 / float16")
                     if not is_nonempty_str(m.get("weights_base64")):
                         self.err(f"{w} 缺少 weights_base64")
                     elif len(m["weights_base64"]) > 6_000_000:

@@ -20,7 +20,7 @@
   - `dropout`：推理忽略
   - `flatten`、`dense`：`out_size` / `activation`
   - `activation`：`linear` / `relu` / `leaky_relu` / `sigmoid` / `tanh`
-  - 权重按层顺序小端 float32：conv 为 `[out][in][k][k]` + `[out]` 偏置，dense 为 `[out][in]` + `[out]` 偏置；每层先权重后偏置。
+  - 权重按层顺序存储：conv 为 `[out][in][k][k]` + `[out]` 偏置，dense 为 `[out][in]` + `[out]` 偏置；每层先权重后偏置。`weights_dtype` 可选 `float32`（默认）或 `float16`（小端半精度，体积减半）。
   - 预处理 `preprocess`（`linear_char` / `cnn_char` 均生效）：`invert`、`auto_contrast`、`threshold`（`0-255` 或 `"otsu"`；映射 `value <= threshold ? 0 : 1`，亮=1）；顺序为灰度 → `invert` → `auto_contrast` → `threshold` → 归一化。
   - `split_slots: true`：适合横向等距多字符验证码。整图按 `char_count` 个字符槽切成宽 `input_width`、高 `input_height` 的重叠裁剪（起点 `k * (宽 - input_width) / (char_count - 1)`），共享同一套网络逐槽输出单字符；此时最后一层输出维度为 `alphabet.length`。
   - 非 `split_slots` 时输入整图缩放到 `input_width × input_height`，最后一层输出维度为 `char_count × alphabet.length`。

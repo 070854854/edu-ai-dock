@@ -192,7 +192,7 @@
       "id": "fafu",
       "name": "福建农林大学本科教务",
       "description": "福建农林大学本科教务专属适配，支持成绩、考试安排、学分查询与 HTTP 直连课表同步（含作息时间）。",
-      "version": "2.6.6",
+      "version": "2.6.7",
       "maintainer": "NexioSchedule",
       "category": "school",
       "capabilities": [
@@ -219,7 +219,7 @@
       "id": "fafu_jsxy",
       "name": "福建农林大学金山学院",
       "description": "福建农林大学金山学院专属适配，支持学期课表同步（含作息时间）、成绩、考试安排与学分查询。",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "maintainer": "NexioSchedule",
       "category": "school",
       "capabilities": [

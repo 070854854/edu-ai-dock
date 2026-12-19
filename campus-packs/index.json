@@ -379,6 +379,29 @@
         }
       ],
       "path": "packs/gdust.json"
+    },
+    {
+      "id": "jsnu",
+      "name": "江苏师范大学",
+      "description": "江苏师范大学统一身份认证（校园卡号 + 密码）登录，同步教务课表、课程成绩与考试安排。",
+      "version": "1.2.2",
+      "maintainer": "HaloYu01",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "课程成绩"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        }
+      ],
+      "path": "packs/jsnu.json"
     }
   ]
 }

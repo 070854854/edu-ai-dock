@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""校验校园功能包 JSON（与 NexioSchedule CampusPackParser 的关键约束保持一致）。
+"""校验校园功能包 JSON（与 NexioSchedule CampusPackParser / CampusPackRuntime 关键约束保持一致）。
 
 表达式校验不再靠静态猜测：本脚本导入 campus_expr.py（客户端 CampusExpr/CampusCrypto
-的逐语义镜像，真实可跑），用真实解析器判定语法、用真实求值判定 row.weeks 是否产出列表、
-用自由变量分析判定 check 是否引用了本步才算出的 outputs。campus_expr.py 不可修改。
+的逐语义镜像，真实可跑），用真实解析器判定语法、用真实求值判定 row.weeks / row.sections
+是否产出列表、用作用域自由变量分析检查各阶段表达式引用的变量是否在运行时环境中可用、
+用 AST 核对 captcha() 引用的模型是否已声明，并校验 linear_char 权重数量/编码与 index.json
+分类字段。campus_expr.py 为镜像文件，由维护者随客户端引擎同步，功能包作者不可修改。
 
 用法：
     python3 validate_pack.py                 # 校验 index.json 与 packs/ 下所有包
@@ -28,11 +30,16 @@ ACTIVATIONS = {"linear", "relu", "leaky_relu", "sigmoid", "tanh"}
 
 # 运行时注入的变量（与 CampusPackRuntime stepEnv 一致）：响应体/最终地址/状态码
 RUNTIME_VARS = {"body", "finalUrl", "httpStatus"}
+# 其他由运行时按阶段写入环境的变量（请求层/课表解析/记录分页）
+DYNAMIC_VARS = RUNTIME_VARS | {"cookies", "week", "page", "pageSize", "maxSections", "row"}
 # contains(变量, '字面量') 的第二参数字面量（用于 HTML/JS 片段空格敏感提醒）
 CONTAINS_LITERAL_RE = re.compile(
     r"""contains\s*\(\s*[^,()]+?\s*,\s*('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
 )
 _STR_LITERAL_RE = re.compile(r"'([^']*)'|\"([^\"]*)\"")
+_ROW_KEY_RE = re.compile(
+    r"""row\s*\[\s*(['"])(.*?)\1\s*\]|pick\s*\(\s*row\s*,\s*\[(.*?)\]"""
+)
 
 
 def html_fragment_literals(expr):
@@ -50,6 +57,61 @@ def is_nonempty_str(v):
     return isinstance(v, str) and v.strip() != ""
 
 
+def _collect_declared_names(node, outputs, vars_):
+    """递归收集包内所有步骤 outputs 与 request.vars 声明的变量名。"""
+    if isinstance(node, dict):
+        out = node.get("outputs")
+        if isinstance(out, dict):
+            outputs.update(k for k in out if isinstance(k, str))
+        elif isinstance(out, list):
+            for pair in out:
+                if isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str):
+                    outputs.add(pair[0])
+        v = node.get("vars")
+        if isinstance(v, dict):
+            vars_.update(k for k in v if isinstance(k, str))
+        elif isinstance(v, list):
+            for pair in v:
+                if isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str):
+                    vars_.add(pair[0])
+        for value in node.values():
+            _collect_declared_names(value, outputs, vars_)
+    elif isinstance(node, list):
+        for item in node:
+            _collect_declared_names(item, outputs, vars_)
+
+
+def _walk_ast(node):
+    """遍历 campus_expr.parse 返回的 AST（node 为 (kind, ...) 元组）。"""
+    if not isinstance(node, tuple) or not node:
+        return
+    yield node
+    kind = node[0]
+    children = []
+    if kind == "array":
+        children = node[1]
+    elif kind == "lambda":
+        children = [node[2]]
+    elif kind == "index":
+        children = [node[1], node[2]]
+    elif kind == "call":
+        children = [node[1]] + list(node[2])
+    elif kind == "unary":
+        children = [node[2]]
+    elif kind == "binary":
+        children = [node[2], node[3]]
+    elif kind == "ternary":
+        children = [node[1], node[2], node[3]]
+    elif kind == "let":
+        children = [node[2], node[3]]
+    elif kind == "object":
+        children = [v for _, v in node[1]]
+    elif kind == "block":
+        children = list(node[1])
+    for child in children:
+        yield from _walk_ast(child)
+
+
 class Checker:
     def __init__(self, path: Path, data: dict, errors: list, warnings: list):
         self.path = path
@@ -59,6 +121,9 @@ class Checker:
         self.def_names = set()
         self.defs_src = {}
         self.field_keys = set()
+        self.captcha_names = set()
+        self.all_output_names = set()
+        self._parsed_exprs = []
         self._html_warned = set()
 
     def err(self, msg):
@@ -67,36 +132,80 @@ class Checker:
     def warn(self, msg):
         self.warnings.append(f"{self.path}: {msg}")
 
-    def expr(self, value, where):
+    def expr(self, value, where, allowed=None):
         if not is_nonempty_str(value):
             return
         # 真实解析器判定语法（与引擎一致：整数字面量、字符串转义、括号配平等）
         try:
-            campus_expr.parse(value)
+            root = campus_expr.parse(value)
         except campus_expr.ExprError as e:
             self.err(f"{where} 表达式语法错误：{e}")
             return
+        except Exception as e:
+            self.err(f"{where} 表达式解析异常：{type(e).__name__}: {e}")
+            return
+        self._parsed_exprs.append((root, where))
+        if allowed is not None:
+            try:
+                free = campus_expr.free_variables(value)
+            except Exception:
+                free = set()
+            for name in sorted(free - allowed):
+                self.err(f"{where} 引用了当前作用域未定义的变量：{name}")
         for lit in html_fragment_literals(value):
             if lit not in self._html_warned:
                 self._html_warned.add(lit)
                 self.warn(f"{where} contains 字面量 {lit!r} 疑似 HTML/JS 片段，建议改容空格正则（regexFirst + \\s*），真实页面空格/换行可能不一致")
 
+    def _eval_row_shapes(self, expr):
+        """用几种典型行字段形状真实求值；仅当所有可求值样例都不是目标类型时才判错。
+        行数据格式未知，单一样例会误报（如 sections 期望 '1-2' 字符串、weeks 期望列表）。"""
+        keys = []
+        for m in _ROW_KEY_RE.finditer(expr):
+            if m.group(2) is not None:
+                names = [m.group(2)]
+            else:
+                names = [a or b for a, b in _STR_LITERAL_RE.findall(m.group(3) or "")]
+            for name in names:
+                if name and name not in keys:
+                    keys.append(name)
+        if not keys:
+            keys = list(dict.fromkeys(a or b for a, b in _STR_LITERAL_RE.findall(expr)))
+        shapes = [
+            {k: "1-2" for k in keys},
+            {k: [1, 2] for k in keys},
+            {k: ("1" if i % 2 == 0 else "2") for i, k in enumerate(keys)},
+            {k: ("2" if i % 2 == 0 else "1") for i, k in enumerate(keys)},
+            {k: str(i + 1) for i, k in enumerate(keys)},
+            {k: "1" for k in keys},
+        ]
+        results = []
+        for row in shapes:
+            env = {"row": row, "body": "", "finalUrl": "", "httpStatus": 200,
+                   "week": 1, "page": 1, "pageSize": 100, "maxSections": 12}
+            env.update({k: "1" for k in self.field_keys})
+            try:
+                results.append(campus_expr.eval_expr(expr, env, self.defs_src,
+                                                     captcha_models=self.captcha_names))
+            except Exception:
+                continue
+        return results
+
     def weeks_yields_list(self, expr):
         """用样例 row 真实求值 row.weeks，判断结果是否为列表。
         引擎按 `as? List<*> ?: emptyList` 消费：非列表（如 pick 直接返回字符串）会被静默丢弃。
         weekRanges(pick(...)) 仍产出列表，合法；样例数据不足以求值时不报错。"""
-        row = {}
-        for a, b in _STR_LITERAL_RE.findall(expr):
-            row[a or b] = [1, 2, 3]
-        env = {"row": row, "body": "", "finalUrl": "", "httpStatus": 200,
-               "week": 1, "page": 1, "pageSize": 100, "maxSections": 12,
-               "totalWeeks": 20, "term": "1"}
-        env.update({k: "1" for k in self.field_keys})
-        try:
-            val = campus_expr.eval_expr(expr, env, self.defs_src)
-        except Exception:
+        results = self._eval_row_shapes(expr)
+        if not results:
             return True
-        return isinstance(val, list)
+        return any(isinstance(v, list) for v in results)
+
+    def sections_yields_list(self, expr):
+        """用样例 row 真实求值 row.sections；引擎按 List 取前两节，非列表或不足两项会静默丢课。"""
+        results = self._eval_row_shapes(expr)
+        if not results:
+            return True
+        return any(isinstance(v, list) and len(v) >= 2 for v in results)
 
     def req_expr(self, obj, key, where, required=True):
         v = obj.get(key)
@@ -107,12 +216,34 @@ class Checker:
         if not is_nonempty_str(v):
             self.err(f"{where}.{key} 必须是非空字符串表达式")
 
-    def check_request(self, req, where):
+    def check_request(self, req, where, base_allowed):
         if not isinstance(req, dict):
             self.err(f"{where} 缺少 request 对象")
             return
+        req_allowed = set(base_allowed) | {"cookies"}
+        local_vars = set()
+        raw_vars = req.get("vars")
+        if raw_vars is not None:
+            if isinstance(raw_vars, dict):
+                for k, v in raw_vars.items():
+                    if not isinstance(v, str):
+                        self.err(f"{where}.request.vars.{k} 必须是表达式字符串")
+                    else:
+                        self.expr(v, f"{where}.request.vars.{k}", req_allowed | local_vars)
+                    if isinstance(k, str):
+                        local_vars.add(k)
+            elif isinstance(raw_vars, list):
+                for i, pair in enumerate(raw_vars):
+                    if not (isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str) and isinstance(pair[1], str)):
+                        self.err(f"{where}.request.vars[{i}] 必须是 [\"名\", \"表达式\"]")
+                    else:
+                        self.expr(pair[1], f"{where}.request.vars[{i}][1]", req_allowed | local_vars)
+                        local_vars.add(pair[0])
+            else:
+                self.err(f"{where}.request.vars 必须是对象或数组")
+        allowed = req_allowed | local_vars
         self.req_expr(req, "url", f"{where}.request")
-        self.expr(req.get("url"), f"{where}.request.url")
+        self.expr(req.get("url"), f"{where}.request.url", allowed)
         method = str(req.get("method", "GET")).strip().upper() or "GET"
         if method not in METHODS:
             self.err(f"{where}.request.method 不支持：{method}")
@@ -123,12 +254,12 @@ class Checker:
             if not is_nonempty_str(req["bodyJson"]):
                 self.err(f"{where}.request.bodyJson 必须是非空字符串表达式")
             else:
-                self.expr(req["bodyJson"], f"{where}.request.bodyJson")
+                self.expr(req["bodyJson"], f"{where}.request.bodyJson", allowed)
                 if method == "GET":
                     self.err(f"{where}.request.bodyJson 仅支持非 GET 请求")
                 if "json" not in str(req.get("contentType", "")).lower():
                     self.err(f"{where}.request.bodyJson 需要 contentType 含 json")
-        for key in ("vars", "body", "headers"):
+        for key in ("body", "headers"):
             val = req.get(key)
             if val is None:
                 continue
@@ -137,76 +268,80 @@ class Checker:
                     if not isinstance(v, str):
                         self.err(f"{where}.request.{key}.{k} 必须是表达式字符串")
                     else:
-                        self.expr(v, f"{where}.request.{key}.{k}")
+                        self.expr(v, f"{where}.request.{key}.{k}", allowed)
             elif isinstance(val, list):
                 for i, pair in enumerate(val):
                     if not (isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str) and isinstance(pair[1], str)):
                         self.err(f"{where}.request.{key}[{i}] 必须是 [\"名\", \"表达式\"]")
                     else:
-                        self.expr(pair[1], f"{where}.request.{key}[{i}][1]")
+                        self.expr(pair[1], f"{where}.request.{key}[{i}][1]", allowed)
             else:
                 self.err(f"{where}.request.{key} 必须是对象或数组")
 
-    def check_steps(self, steps, where, require_effect):
+    def check_steps(self, steps, where, require_effect, base_allowed):
         if steps is None:
-            return
+            return set(base_allowed)
         if not isinstance(steps, list):
             self.err(f"{where} 必须是数组")
-            return
-        # 逐步累积可用变量：字段 + defs + 运行时变量 + 前序步骤 outputs
-        avail = set(self.field_keys) | set(self.def_names) | set(RUNTIME_VARS)
+            return set(base_allowed)
+        env = set(base_allowed)
         for i, step in enumerate(steps):
             w = f"{where}[{i}]"
             if not isinstance(step, dict):
                 self.err(f"{w} 必须是对象")
                 continue
-            self.check_request(step.get("request"), w)
+            self.check_request(step.get("request"), w, env)
             outputs = step.get("outputs")
+            out_items = []
             if outputs is not None:
                 if isinstance(outputs, dict):
                     ok = all(isinstance(v, str) for v in outputs.values())
                     if ok:
                         for k, v in outputs.items():
-                            self.expr(v, f"{w}.outputs.{k}")
+                            out_items.append((k, v, f"{w}.outputs.{k}"))
                 elif isinstance(outputs, list):
                     ok = all(isinstance(p, list) and len(p) == 2 and all(isinstance(x, str) for x in p) for p in outputs)
                     if ok:
-                        for i, p in enumerate(outputs):
-                            self.expr(p[1], f"{w}.outputs[{i}][1]")
+                        for j, p in enumerate(outputs):
+                            out_items.append((p[0], p[1], f"{w}.outputs[{j}][1]"))
                 else:
                     ok = False
                 if not ok:
                     self.err(f"{w}.outputs 格式不合法")
+                    out_items = []
+            step_env = env | RUNTIME_VARS
+            out_so_far = set()
+            for name, src, label in out_items:
+                self.expr(src, label, step_env | out_so_far)
+                out_so_far.add(name)
             has_outputs = bool(outputs)
             has_check = is_nonempty_str(step.get("check"))
             if require_effect and not has_outputs and not has_check:
                 self.err(f"{w} 需要至少一个 outputs 或 check")
+            out_names = set(out_so_far)
             for k in ("check", "message"):
                 if k in step and step[k] is not None and not is_nonempty_str(step[k]):
                     self.err(f"{w}.{k} 必须是非空表达式字符串")
                 elif k in step:
-                    self.expr(step[k], f"{w}.{k}")
+                    # check/message 先于本步 outputs 求值；这里把 out_names 加入可解析作用域，
+                    # 由下方专门给出「引用了本步 outputs」的清晰报错，避免重复报未知变量。
+                    self.expr(step[k], f"{w}.{k}", step_env | out_names)
             # check 先于本步 outputs 求值：仅当某变量「只」由本步 outputs 产出、
             # 且不是字段/defs/前序 outputs/运行时变量时，才是真错误（自由变量分析，排除 lambda/let 绑定）。
-            out_names = set()
-            if isinstance(outputs, dict):
-                out_names = {k for k in outputs if isinstance(k, str)}
-            elif isinstance(outputs, list):
-                for p in outputs:
-                    if isinstance(p, list) and len(p) == 2 and isinstance(p[0], str):
-                        out_names.add(p[0])
             chk = step.get("check")
             if is_nonempty_str(chk) and out_names:
                 try:
                     free = campus_expr.free_variables(chk)
-                except campus_expr.ExprError:
+                except Exception:
                     free = set()
-                for name in sorted((free & out_names) - avail):
+                for name in sorted((free & out_names) - step_env):
                     self.err(f"{w}.check 引用了本步 outputs 变量 {name}：check 先于 outputs 求值，此时取不到该值")
-            avail |= out_names
+            env |= out_names
+        return env
 
-    def check_timetable(self, cap, where):
-        self.check_request(cap.get("request"), where)
+    def check_timetable(self, cap, where, base_env):
+        once = bool(cap.get("once", False))
+        self.check_request(cap.get("request"), where, set(base_env) | {"week"})
         if "startDate" in cap and not is_nonempty_str(cap.get("startDate")):
             self.err(f"{where}.startDate 必须是非空表达式字符串（可选，输出 YYYY-MM-DD）")
         if "timeSlots" in cap and not is_nonempty_str(cap.get("timeSlots")):
@@ -224,7 +359,6 @@ class Checker:
         if has_days:
             if len(days) > 7 or not all(isinstance(d, str) and d.strip() for d in days):
                 self.err(f"{where}.days 必须是最多 7 个非空字符串")
-        once = bool(cap.get("once", False))
         row = cap.get("row")
         if not isinstance(row, dict):
             self.err(f"{where} 缺少 row 对象")
@@ -234,11 +368,28 @@ class Checker:
         for k in ("group", "teacher", "room", "note", "day", "weeks"):
             if k in row:
                 self.req_expr(row, k, f"{where}.row", required=False)
-        for k in ("totalWeeks", "term", "maxSections", "weekNumber", "startDate", "timeSlots", "rows"):
-            self.expr(cap.get(k), f"{where}.{k}")
+        # 与 CampusPackRuntime.syncTimetable 各表达式求值环境对齐
+        first_env = set(base_env) | {"body", "week"}
+        non_once_env = set(base_env) | {"body", "week", "maxSections"}
+        row_env = set(base_env) | {"body", "maxSections", "row"}
+        if not once:
+            row_env |= {"week"}
+        cap_scopes = {
+            "totalWeeks": first_env,
+            "term": first_env,
+            "maxSections": first_env,
+            "startDate": first_env,
+            "timeSlots": first_env,
+            "weekNumber": non_once_env,
+            "rows": first_env if once else non_once_env,
+        }
+        for k, scope in cap_scopes.items():
+            self.expr(cap.get(k), f"{where}.{k}", scope)
         for k in ("name", "code", "group", "teacher", "room", "note", "day", "weeks", "sections"):
-            if isinstance(row, dict):
-                self.expr(row.get(k), f"{where}.row.{k}")
+            self.expr(row.get(k), f"{where}.row.{k}", row_env)
+        sections_expr = row.get("sections")
+        if is_nonempty_str(sections_expr) and not self.sections_yields_list(sections_expr):
+            self.err(f"{where}.row.sections 真实求值结果不是长度≥2的列表（引擎按 List 取前两节，非列表/过短会静默丢弃课程）")
         weeks_expr = row.get("weeks")
         if is_nonempty_str(weeks_expr) and not self.weeks_yields_list(weeks_expr):
             self.err(f"{where}.row.weeks 真实求值结果不是列表（引擎按 List 消费，非列表会静默丢弃课程）；"
@@ -250,8 +401,6 @@ class Checker:
                 self.err(f"{where} once 模式需要 rows 与 row.weeks")
         elif not is_nonempty_str(cap.get("totalWeeks")):
             self.err(f"{where} 非 once 模式需要 totalWeeks")
-        if is_nonempty_str(cap.get("weekNumber")):
-            pass
         # 表达式之外的约束：属性类型
         for k in ("once", "probe", "mergeAdjacent"):
             if k in cap and not isinstance(cap[k], bool):
@@ -266,20 +415,40 @@ class Checker:
                 if not is_nonempty_str(fb.get("candidates")):
                     self.err(f"{where}.fallback 缺少 candidates 表达式（返回候选学期变量对象列表）")
                 else:
-                    self.expr(fb["candidates"], f"{where}.fallback.candidates")
+                    self.expr(fb["candidates"], f"{where}.fallback.candidates", first_env)
                 max_tries = fb.get("maxTries", 4)
                 if isinstance(max_tries, bool) or not isinstance(max_tries, int) or not 1 <= max_tries <= 12:
                     self.err(f"{where}.fallback.maxTries 必须是 1-12 的整数")
 
-    def check_records(self, cap, where):
-        self.check_request(cap.get("request"), where)
+    def check_records(self, cap, where, base_env):
+        pg = cap.get("pagination")
+        if pg is not None and not isinstance(pg, dict):
+            self.err(f"{where}.pagination 必须是对象")
+            pg = None
+        if isinstance(pg, dict):
+            size = pg.get("size", 100)
+            if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 500:
+                self.err(f"{where}.pagination.size 必须是 1-500 的整数")
+            max_pages = pg.get("maxPages", 20)
+            if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 100:
+                self.err(f"{where}.pagination.maxPages 必须是 1-100 的整数")
+            if "total" in pg and pg["total"] is not None and not is_nonempty_str(pg["total"]):
+                self.err(f"{where}.pagination.total 必须是非空表达式字符串")
+        # 能力级 prepare 先执行，outputs 进入后续 request/rows/columns 环境
+        env = self.check_steps(cap.get("prepare"), f"{where}.prepare", require_effect=True,
+                               base_allowed=set(base_env))
+        request_env = set(env)
+        if isinstance(pg, dict):
+            request_env |= {"page", "pageSize"}
+        self.check_request(cap.get("request"), where, request_env)
+        body_env = request_env | {"body"}
         self.req_expr(cap, "rows", where)
-        self.expr(cap.get("rows"), f"{where}.rows")
+        self.expr(cap.get("rows"), f"{where}.rows", body_env)
         row_title = cap.get("rowTitle") or cap.get("title")
         if not is_nonempty_str(row_title):
             self.err(f"{where} 缺少 rowTitle 表达式")
         else:
-            self.expr(row_title, f"{where}.rowTitle")
+            self.expr(row_title, f"{where}.rowTitle", body_env | {"row"})
         cols = cap.get("columns")
         if not isinstance(cols, list) or len(cols) == 0:
             self.err(f"{where} 缺少 columns 数组")
@@ -291,31 +460,17 @@ class Checker:
                 if not is_nonempty_str(col.get("expr")):
                     self.err(f"{where}.columns[{i}] 缺少 expr")
                 else:
-                    self.expr(col["expr"], f"{where}.columns[{i}].expr")
+                    self.expr(col["expr"], f"{where}.columns[{i}].expr", body_env | {"row"})
                 if "key" in col and not isinstance(col["key"], str):
                     self.err(f"{where}.columns[{i}].key 必须是字符串")
-        if "pagination" in cap and cap["pagination"] is not None:
-            pg = cap["pagination"]
-            if not isinstance(pg, dict):
-                self.err(f"{where}.pagination 必须是对象")
-            else:
-                size = pg.get("size", 100)
-                if isinstance(size, bool) or not isinstance(size, int) or not 1 <= size <= 500:
-                    self.err(f"{where}.pagination.size 必须是 1-500 的整数")
-                max_pages = pg.get("maxPages", 20)
-                if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 100:
-                    self.err(f"{where}.pagination.maxPages 必须是 1-100 的整数")
-                if "total" in pg and pg["total"] is not None:
-                    if not is_nonempty_str(pg["total"]):
-                        self.err(f"{where}.pagination.total 必须是非空表达式字符串")
-                    else:
-                        self.expr(pg["total"], f"{where}.pagination.total")
-        self.check_steps(cap.get("prepare"), f"{where}.prepare", require_effect=True)
+        if isinstance(pg, dict) and "total" in pg and pg["total"] is not None:
+            if is_nonempty_str(pg["total"]):
+                self.expr(pg["total"], f"{where}.pagination.total", body_env)
         for k in ("check", "message"):
             if k in cap and cap[k] is not None and not is_nonempty_str(cap[k]):
                 self.err(f"{where}.{k} 必须是非空表达式字符串")
             elif k in cap:
-                self.expr(cap[k], f"{where}.{k}")
+                self.expr(cap[k], f"{where}.{k}", body_env)
 
     def check_cnn_captcha_model(self, where, m):
         """校验 `cnn_char` 模型结构，按与客户端 CampusCaptcha.kt 相同的尺寸推导核对权重数量。"""
@@ -463,6 +618,66 @@ class Checker:
         if actual != expected_floats:
             self.err(f"{where}.weights_base64 权重数量不匹配：期望 {expected_floats}，实际 {actual}")
 
+    def check_linear_captcha_model(self, where, m, weights_dtype):
+        raw = m.get("weights_base64")
+        if not is_nonempty_str(raw):
+            return
+        try:
+            data = base64.b64decode(raw, validate=True)
+        except Exception:
+            self.err(f"{where}.weights_base64 不是合法 base64")
+            return
+        if not data:
+            self.err(f"{where}.weights_base64 为空")
+            return
+        if len(data) > 4 * 1024 * 1024:
+            self.err(f"{where}.weights_base64 超过 4MB")
+            return
+        element_size = 2 if weights_dtype == "float16" else 4
+        if len(data) % element_size != 0:
+            self.err(f"{where}.weights_base64 字节数不是 {element_size} 的倍数")
+            return
+        alphabet = m.get("alphabet") if isinstance(m.get("alphabet"), str) else ""
+        if not alphabet:
+            return
+        total = len(data) // element_size
+        if total % len(alphabet) != 0:
+            self.err(f"{where}.weights_base64 权重数量 {total} 不是 alphabet 长度 {len(alphabet)} 的整数倍")
+        elif total // len(alphabet) < 2:
+            self.err(f"{where}.weights_base64 权重过少（每类至少 2 个权重）")
+
+    def check_captcha_references(self):
+        models = set(self.captcha_names)
+        for root, where in self._parsed_exprs:
+            for node in _walk_ast(root):
+                if node[0] != "call":
+                    continue
+                callee, args = node[1], node[2]
+                if not (isinstance(callee, tuple) and len(callee) == 2 and callee[0] == "ident" and callee[1] == "captcha"):
+                    continue
+                # 引擎：image == null 时直接返回空串，不查模型
+                if not args:
+                    continue
+                if args[0][0] == "lit" and args[0][1] is None:
+                    continue
+                if len(args) >= 2:
+                    model_node = args[1]
+                    if model_node[0] == "lit":
+                        requested = campus_expr.to_text(model_node[1]).strip()
+                        if requested:
+                            if requested not in models:
+                                self.err(f"{where} captcha() 引用了未声明的验证码模型：{requested!r}")
+                        elif len(models) != 1:
+                            self.err(f"{where} captcha() 省略模型名时需恰好声明 1 个验证码模型（当前 {len(models)} 个）")
+                    else:
+                        if not models:
+                            self.err(f"{where} captcha() 使用了动态模型名但未声明 captcha_models")
+                        else:
+                            self.warn(f"{where} captcha() 的模型名不是字符串字面量，无法静态核对")
+                else:
+                    if len(models) != 1:
+                        self.err(f"{where} captcha() 省略模型名时需恰好声明 1 个验证码模型（当前 {len(models)} 个）")
+
     def check(self):
         d = self.data
         if not isinstance(d, dict):
@@ -505,19 +720,26 @@ class Checker:
                 if "required" in f and not isinstance(f["required"], bool):
                     self.err(f"fields[{i}].required 必须是 true/false")
 
+        outputs_all, vars_all = set(), set()
+        _collect_declared_names(d, outputs_all, vars_all)
+        self.all_output_names = outputs_all
         defs = d.get("defs")
         if defs is not None:
             if not isinstance(defs, dict):
                 self.err("defs 必须是对象")
             else:
                 self.def_names = {k for k in defs if isinstance(k, str) and DEF_NAME_RE.match(k)}
+                def_allowed = (
+                    set(self.field_keys) | set(self.def_names) | set(outputs_all) | set(vars_all)
+                    | DYNAMIC_VARS
+                )
                 for k, v in defs.items():
                     if not DEF_NAME_RE.match(k):
                         self.warn(f"defs 名称不合法会被忽略：{k}")
                     if not isinstance(v, str) or not v.strip():
                         self.err(f"defs.{k} 必须是非空表达式字符串")
                     else:
-                        self.expr(v, f"defs.{k}")
+                        self.expr(v, f"defs.{k}", def_allowed)
                         if DEF_NAME_RE.match(k):
                             self.defs_src[k] = v
 
@@ -535,6 +757,8 @@ class Checker:
                     if not isinstance(m, dict):
                         self.err(f"{w} 必须是对象")
                         continue
+                    if DEF_NAME_RE.match(name):
+                        self.captcha_names.add(name)
                     if not is_nonempty_str(m.get("alphabet")):
                         self.err(f"{w} 缺少 alphabet")
                     elif len(set(m["alphabet"])) != len(m["alphabet"]):
@@ -570,7 +794,11 @@ class Checker:
                         self.err(f"{w} 缺少 weights_base64")
                     elif len(m["weights_base64"]) > 6_000_000:
                         self.err(f"{w}.weights_base64 过大（总包需 < 1MB 才适合下发）")
+                    elif model_type == "linear_char":
+                        self.check_linear_captcha_model(w, m, weights_dtype)
 
+        base_env = set(self.field_keys) | set(self.def_names)
+        env_after_login = set(base_env)
         login = d.get("login")
         if login is not None:
             if not isinstance(login, dict):
@@ -579,25 +807,32 @@ class Checker:
                 if not isinstance(login.get("steps"), list) or not login["steps"]:
                     self.err("login.steps 必须是非空数组")
                 else:
-                    self.check_steps(login.get("steps"), "login.steps", require_effect=False)
+                    env_after_login = self.check_steps(login.get("steps"), "login.steps", require_effect=False,
+                                                       base_allowed=env_after_login)
+                login_result_env = env_after_login | RUNTIME_VARS
                 if not is_nonempty_str(login.get("success")):
                     self.err("login 缺少 success 表达式")
                 else:
-                    self.expr(login["success"], "login.success")
+                    self.expr(login["success"], "login.success", login_result_env)
                 attempts = login.get("attempts", 3)
                 if not isinstance(attempts, int) or not 1 <= attempts <= 6:
                     self.err("login.attempts 必须是 1-6 的整数")
+                session_expired_env = (
+                    set(base_env) | set(outputs_all) | DYNAMIC_VARS
+                )
                 for k in ("message", "stop", "sessionExpired"):
                     if k in login and login[k] is not None and not is_nonempty_str(login[k]):
                         self.err(f"login.{k} 必须是非空表达式字符串")
                     elif k in login:
-                        self.expr(login[k], f"login.{k}")
+                        allowed = session_expired_env if k == "sessionExpired" else login_result_env
+                        self.expr(login[k], f"login.{k}", allowed)
                 if "sessionTtlMinutes" in login:
                     ttl = login["sessionTtlMinutes"]
                     if isinstance(ttl, bool) or not isinstance(ttl, int) or not 1 <= ttl <= 120:
                         self.err("login.sessionTtlMinutes 必须是 1-120 的整数（分钟）")
 
-        self.check_steps(d.get("prepare"), "prepare", require_effect=True)
+        env_after_prepare = self.check_steps(d.get("prepare"), "prepare", require_effect=True,
+                                             base_allowed=env_after_login)
 
         if "library" in d:
             self.err("已不支持 library：请删除该字段并改用 timetable 能力纯 HTTP 实现课表同步")
@@ -623,14 +858,15 @@ class Checker:
             kind = cap.get("kind")
             if kind == "timetable":
                 has_timetable = True
-                self.check_timetable(cap, w)
+                self.check_timetable(cap, w, env_after_prepare)
             elif kind == "records":
-                self.check_records(cap, w)
+                self.check_records(cap, w, env_after_prepare)
             else:
                 self.err(f"{w} 不支持的 kind：{kind!r}（只能是 timetable 或 records）")
 
         if not has_timetable:
             self.err("缺少课表自动更新能力：必须声明 timetable 能力（纯 HTTP 直连）")
+        self.check_captcha_references()
 
 
 def check_index(path: Path, pack_dir: Path, errors, warnings):
@@ -667,8 +903,16 @@ def check_index(path: Path, pack_dir: Path, errors, warnings):
             errors.append(f"{w} 缺少 version")
         if not is_nonempty_str(item.get("name")):
             warnings.append(f"{w} 建议填写 name")
+        category = item.get("category")
+        if category is not None:
+            if not isinstance(category, str) or category.strip().lower() not in CATEGORIES:
+                errors.append(f"{w}.category 只能是 school 或 tool：{category!r}")
+        caps_raw = item.get("capabilities", [])
+        if caps_raw is not None and not isinstance(caps_raw, list):
+            errors.append(f"{w}.capabilities 必须是数组")
+            caps_raw = []
         cap_ids = []
-        for j, c in enumerate(item.get("capabilities", []) or []):
+        for j, c in enumerate(caps_raw or []):
             cid = c.get("id") if isinstance(c, dict) else None
             if not is_nonempty_str(cid):
                 errors.append(f"{w}.capabilities[{j}] 缺少 id")

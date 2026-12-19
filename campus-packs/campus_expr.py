@@ -17,10 +17,13 @@ campus_expr.py — 校园功能包表达式引擎的 Python 忠实镜像。
     python3 campus_expr.py "1 + 2 * 3"
     python3 campus_expr.py "pick(row, ['weeks'])" --env '{"row": {"weeks": [1, 2]}}'
     python3 campus_expr.py "x + y" --env '{"x": 1, "y": 2}' --defs '{"z": "'1'"}'
+
+eval_expr 可选传入 captcha_models（已声明模型名集合），用于按引擎规则校验 captcha() 模型是否声明。
 """
 import base64 as _b64
 import hashlib
 import json
+import math
 import random as _random
 import re
 import sys
@@ -30,6 +33,8 @@ MAX_STEPS = 1_000_000
 MAX_DEPTH = 120
 MAX_LIST_SIZE = 4_096
 _MASK64 = (1 << 64) - 1
+_LONG_MIN = -(1 << 63)
+_LONG_MAX = (1 << 63) - 1
 
 
 class ExprError(Exception):
@@ -56,6 +61,17 @@ def _trunc_mod(a, b):
     return a - _trunc_div(a, b) * b
 
 
+def _double_to_long(value):
+    # 对齐 JVM Double.toLong()：NaN -> 0，越界向 Long.MIN/MAX 饱和。
+    if math.isnan(value):
+        return 0
+    if value >= 9223372036854775808.0:
+        return _LONG_MAX
+    if value <= -9223372036854775808.0:
+        return _LONG_MIN
+    return int(value)
+
+
 def to_text(value):
     if value is None:
         return ""
@@ -66,7 +82,12 @@ def to_text(value):
     if isinstance(value, int):
         return str(value)
     if isinstance(value, float):
-        return str(int(value)) if value == int(value) else str(value)
+        if math.isnan(value):
+            return "NaN"
+        if math.isinf(value):
+            return "Infinity" if value > 0 else "-Infinity"
+        l = _double_to_long(value)
+        return str(l) if value == float(l) else str(value)
     if isinstance(value, list):
         return "[" + ", ".join(to_text(x) for x in value) + "]"
     if isinstance(value, dict):
@@ -82,13 +103,16 @@ def to_long(value):
     if isinstance(value, int):
         return value
     if isinstance(value, float):
-        if value != int(value):
+        l = _double_to_long(value)
+        if math.isnan(value) or value != float(l):
             raise ExprError(f"需要整数，得到 {value}")
-        return int(value)
+        return l
     if isinstance(value, str):
         s = value.strip()
         if re.fullmatch(r"[+-]?\d+", s):
-            return int(s)
+            n = int(s)
+            if _LONG_MIN <= n <= _LONG_MAX:
+                return n
         raise ExprError(f"无法转为整数：{value}")
     raise ExprError(f"无法转为整数：{value}")
 
@@ -112,7 +136,10 @@ def _equals(a, b):
     if isinstance(a, bool) or isinstance(b, bool):
         return isinstance(a, bool) and isinstance(b, bool) and a == b
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
-        return float(a) == float(b)
+        try:
+            return float(a) == float(b)
+        except OverflowError:
+            return a == b
     if isinstance(a, str) and isinstance(b, str):
         return a == b
     if isinstance(a, list) and isinstance(b, list):
@@ -120,6 +147,74 @@ def _equals(a, b):
     if isinstance(a, dict) and isinstance(b, dict):
         return a.keys() == b.keys() and all(_equals(a[k], b[k]) for k in a)
     return False
+
+
+# ── Kotlin/JVM 字符串按 UTF-16 code unit 索引（仅非 BMP 字符需要特殊处理）──
+_ASTRAL_RE = re.compile("[\U00010000-\U0010FFFF]")
+
+
+def _has_astral(s):
+    return bool(_ASTRAL_RE.search(s))
+
+
+def _utf16_units(s):
+    b = s.encode("utf-16-le", "surrogatepass")
+    return [b[i] | (b[i + 1] << 8) for i in range(0, len(b), 2)]
+
+
+def _from_utf16_units(units):
+    b = bytearray()
+    for u in units:
+        b.append(u & 0xFF)
+        b.append((u >> 8) & 0xFF)
+    return bytes(b).decode("utf-16-le", "surrogatepass")
+
+
+def _u16_len(s):
+    return len(_utf16_units(s)) if _has_astral(s) else len(s)
+
+
+def _u16_char_at(s, i):
+    if not _has_astral(s):
+        return s[i] if 0 <= i < len(s) else None
+    units = _utf16_units(s)
+    return _from_utf16_units([units[i]]) if 0 <= i < len(units) else None
+
+
+def _u16_char_code_at(s, i):
+    if not _has_astral(s):
+        return ord(s[i]) if 0 <= i < len(s) else None
+    units = _utf16_units(s)
+    return units[i] if 0 <= i < len(units) else None
+
+
+def _u16_substring(s, start, end=None):
+    if end is None:
+        end = _u16_len(s)
+    if not _has_astral(s):
+        return s[start:end]
+    return _from_utf16_units(_utf16_units(s)[start:end])
+
+
+def _u16_index_of(s, sub):
+    if not _has_astral(s) and not _has_astral(sub):
+        return s.find(sub)
+    u = _utf16_units(s)
+    v = _utf16_units(sub)
+    if not v:
+        return 0
+    for i in range(0, len(u) - len(v) + 1):
+        if u[i:i + len(v)] == v:
+            return i
+    return -1
+
+
+def _u16_compare(a, b):
+    if not _has_astral(a) and not _has_astral(b):
+        return (a > b) - (a < b)
+    ba = a.encode("utf-16-be", "surrogatepass")
+    bb = b.encode("utf-16-be", "surrogatepass")
+    return (ba > bb) - (ba < bb)
 
 
 # ── 词法 / 语法（对齐 CampusExprParser）──
@@ -197,6 +292,8 @@ class _Parser:
                     out.append("'")
                 elif e == "u":
                     hexs = self.s[self.pos:self.pos + 4]
+                    if len(hexs) != 4 or not re.fullmatch(r"[0-9a-fA-F]{4}", hexs):
+                        raise ExprError(f"字符串转义不完整：{self.s}")
                     self.pos += 4
                     out.append(chr(int(hexs, 16)))
                 else:
@@ -209,7 +306,10 @@ class _Parser:
         start = self.pos
         while self.pos < len(self.s) and self.s[self.pos].isdigit():
             self.pos += 1
-        return int(self.s[start:self.pos])
+        n = int(self.s[start:self.pos])
+        if n > _LONG_MAX:
+            raise ExprError(f"数字不合法：{self.s[start:self.pos]}")
+        return n
 
     def parse_expression(self):
         self._skip()
@@ -487,9 +587,11 @@ class _Builtin:
 
 
 class Evaluator:
-    def __init__(self, defs=None):
+    def __init__(self, defs=None, captcha_models=None):
         # defs: name -> 表达式源码字符串
         self.defs = defs or {}
+        # captcha_models: 已声明模型名集合；None 表示文本环境跳过存在性检查
+        self.captcha_models = captcha_models
         self._def_nodes = {}
         self.steps = 0
         self.depth = 0
@@ -588,7 +690,7 @@ class Evaluator:
             return not _equals(left, right)
         if op in ("<", "<=", ">", ">="):
             if isinstance(left, str) and isinstance(right, str):
-                c = (left > right) - (left < right)
+                c = _u16_compare(left, right)
             else:
                 a, b = to_long(left), to_long(right)
                 c = (a > b) - (a < b)
@@ -887,14 +989,25 @@ def _base36(value):
 
 
 def _pad_start(s, width, pad):
-    if len(s) >= width or not pad:
+    if not _has_astral(s) and not _has_astral(pad):
+        if len(s) >= width or not pad:
+            return s
+        out = []
+        total = 0
+        while total + len(s) < width:
+            out.append(pad)
+            total += len(pad)
+        return ("".join(out) + s)[-width:]
+    su = _utf16_units(s)
+    pu = _utf16_units(pad)
+    if len(su) >= width or not pu:
         return s
     out = []
     total = 0
-    while total + len(s) < width:
-        out.append(pad)
-        total += len(pad)
-    return ("".join(out) + s)[-width:]
+    while total + len(su) < width:
+        out.extend(pu)
+        total += len(pu)
+    return _from_utf16_units((out + su)[-width:])
 
 
 def _url_encode(text, charset="utf-8"):
@@ -918,14 +1031,35 @@ def _b64encode(data):
     return _b64.b64encode(data).decode("ascii") if data else ""
 
 
+_B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+
 def _b64decode(text):
+    # 对齐 CampusCrypto.base64Decode：手写宽松解码，'=' 之后忽略，允许缺省填充。
     cleaned = "".join(ch for ch in text if ch not in " \t\r\n")
     if len(cleaned) % 4 == 1:
         raise ExprError("Base64 长度不合法")
-    try:
-        return _b64.b64decode(cleaned, validate=True)
-    except Exception as e:
-        raise ExprError(f"base64Decode 失败：{e}")
+    out = bytearray()
+    buffer = 0
+    bits = 0
+    for ch in cleaned:
+        if ch == "=":
+            break
+        v = _B64_ALPHABET.find(ch)
+        if v < 0:
+            raise ExprError(f"base64Decode 失败：Base64 含非法字符：{ch}")
+        buffer = (buffer << 6) | v
+        bits += 6
+        if bits >= 8:
+            bits -= 8
+            out.append((buffer >> bits) & 0xFF)
+            buffer &= (1 << bits) - 1 if bits else 0
+    return bytes(out)
+
+
+def _decode_utf8(data):
+    # Kotlin ByteArray.decodeToString() 默认对非法序列替换为 U+FFFD，而非抛异常。
+    return data.decode("utf-8", errors="replace")
 
 
 def _hexencode(data):
@@ -1471,7 +1605,9 @@ def call_builtin(name, args, evaluator):
         v = _arg(args, 0)
         if v is None:
             return 0
-        if isinstance(v, (str, list, dict, bytes, bytearray)):
+        if isinstance(v, str):
+            return _u16_len(v)
+        if isinstance(v, (list, dict, bytes, bytearray)):
             return len(v)
         raise ExprError("len 不支持该类型")
     if name == "str":
@@ -1479,18 +1615,15 @@ def call_builtin(name, args, evaluator):
     if name == "int":
         return to_long(_arg(args, 0))
     if name == "charAt":
-        s = to_text(_arg(args, 0))
-        i = to_long(_arg(args, 1))
-        return s[i] if 0 <= i < len(s) else None
+        return _u16_char_at(to_text(_arg(args, 0)), to_long(_arg(args, 1)))
     if name == "charCodeAt":
-        s = to_text(_arg(args, 0))
-        i = to_long(_arg(args, 1))
-        return ord(s[i]) if 0 <= i < len(s) else None
+        return _u16_char_code_at(to_text(_arg(args, 0)), to_long(_arg(args, 1)))
     if name == "substring":
         s = to_text(_arg(args, 0))
-        start = max(0, min(len(s), to_long(_arg(args, 1))))
-        end = max(start, min(len(s), to_long(args[2]))) if len(args) >= 3 else len(s)
-        return s[start:end]
+        length = _u16_len(s)
+        start = max(0, min(length, to_long(_arg(args, 1))))
+        end = max(start, min(length, to_long(args[2]))) if len(args) >= 3 else length
+        return _u16_substring(s, start, end)
     if name == "padStart":
         pad = to_text(_arg(args, 2)) if _arg(args, 2) is not None else " "
         return _pad_start(to_text(_arg(args, 0)), to_long(_arg(args, 1)), pad)
@@ -1499,13 +1632,19 @@ def call_builtin(name, args, evaluator):
         n = to_long(_arg(args, 1))
         if n <= 0:
             return ""
-        return s if n >= len(s) else s[len(s) - n:]
+        if not _has_astral(s):
+            return s if n >= len(s) else s[len(s) - n:]
+        units = _utf16_units(s)
+        return s if n >= len(units) else _from_utf16_units(units[-n:])
     if name == "chunk":
         s = to_text(_arg(args, 0))
         n = to_long(_arg(args, 1))
         if n <= 0:
             raise ExprError("chunk 长度必须大于 0")
-        return [s[i:i + n] for i in range(0, len(s), n)]
+        if not _has_astral(s):
+            return [s[i:i + n] for i in range(0, len(s), n)]
+        units = _utf16_units(s)
+        return [_from_utf16_units(units[i:i + n]) for i in range(0, len(units), n)]
     if name == "join":
         lst = _need_list(_arg(args, 0), "join")
         sep = to_text(_arg(args, 1))
@@ -1600,7 +1739,7 @@ def call_builtin(name, args, evaluator):
         sep = to_text(_arg(args, 1))
         return s.split(sep) if sep else [""] + list(s) + [""]
     if name == "indexOf":
-        return to_text(_arg(args, 0)).find(to_text(_arg(args, 1)))
+        return _u16_index_of(to_text(_arg(args, 0)), to_text(_arg(args, 1)))
     if name == "toMap":
         lst = _arg(args, 0)
         if not isinstance(lst, list):
@@ -1621,15 +1760,18 @@ def call_builtin(name, args, evaluator):
         cs = to_text(_arg(args, 1)) if _arg(args, 1) is not None else "utf-8"
         return _url_encode(to_text(_arg(args, 0)), cs)
     if name == "reverse":
-        return to_text(_arg(args, 0))[::-1]
+        s = to_text(_arg(args, 0))
+        if not _has_astral(s):
+            return s[::-1]
+        return _from_utf16_units(list(reversed(_utf16_units(s))))
     if name == "base64Encode":
         return _b64encode(to_text(_arg(args, 0)).encode("utf-8"))
     if name == "base64Decode":
-        return _b64decode(to_text(_arg(args, 0))).decode("utf-8")
+        return _decode_utf8(_b64decode(to_text(_arg(args, 0))))
     if name == "hexEncode":
         return _hexencode(to_text(_arg(args, 0)).encode("utf-8"))
     if name == "hexDecode":
-        return _hexdecode(to_text(_arg(args, 0))).decode("utf-8")
+        return _decode_utf8(_hexdecode(to_text(_arg(args, 0))))
     if name == "randomString":
         chars = to_text(_arg(args, 0))
         length = to_long(_arg(args, 1))
@@ -1641,31 +1783,41 @@ def call_builtin(name, args, evaluator):
             raise ExprError("randomString 长度过大")
         return "".join(_random.choice(chars) for _ in range(length))
     if name == "captcha":
-        return ""  # 文本环境无图像字节，与引擎一致返回空串
+        if _arg(args, 0) is None:
+            return ""  # 与引擎一致：无图像直接返回空串（不查模型）
+        requested = to_text(_arg(args, 1)).strip() if _arg(args, 1) is not None else ""
+        models = evaluator.captcha_models
+        if models is not None:
+            if requested:
+                if requested not in models:
+                    raise ExprError(f"验证码模型不存在：{requested}")
+            elif len(models) != 1:
+                raise ExprError("未声明验证码模型")
+        return ""  # 文本环境无图像识别能力
     if name == "aesEcbEncrypt":
         return _b64encode(aes_ecb_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8")))
     if name == "aesEcbDecrypt":
-        return aes_ecb_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8")).decode("utf-8")
+        return _decode_utf8(aes_ecb_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8")))
     if name == "aesCbcEncrypt":
         return _b64encode(aes_cbc_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
     if name == "aesCbcDecrypt":
-        return aes_cbc_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")).decode("utf-8")
+        return _decode_utf8(aes_cbc_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
     if name == "desEcbEncrypt":
         return _b64encode(des_ecb_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8")))
     if name == "desEcbDecrypt":
-        return des_ecb_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8")).decode("utf-8")
+        return _decode_utf8(des_ecb_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8")))
     if name == "desCbcEncrypt":
         return _b64encode(des_cbc_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
     if name == "desCbcDecrypt":
-        return des_cbc_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")).decode("utf-8")
+        return _decode_utf8(des_cbc_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
     if name == "tripleDesEcbEncrypt":
         return _b64encode(triple_des_ecb_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8")))
     if name == "tripleDesEcbDecrypt":
-        return triple_des_ecb_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8")).decode("utf-8")
+        return _decode_utf8(triple_des_ecb_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8")))
     if name == "tripleDesCbcEncrypt":
         return _b64encode(triple_des_cbc_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
     if name == "tripleDesCbcDecrypt":
-        return triple_des_cbc_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")).decode("utf-8")
+        return _decode_utf8(triple_des_cbc_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
     if name == "rsaEncrypt":
         return _b64encode(rsa_encrypt(to_text(_arg(args, 0)).encode("utf-8"), _b64decode(to_text(_arg(args, 1)))))
     raise ExprError(f"未知函数：{name}")
@@ -1673,9 +1825,9 @@ def call_builtin(name, args, evaluator):
 
 # ── 对外 API ──
 
-def eval_expr(source, env=None, defs=None):
+def eval_expr(source, env=None, defs=None, captcha_models=None):
     """真实求值一条表达式。env 为变量字典，defs 为 {名称: 表达式源码}。"""
-    evaluator = Evaluator(defs or {})
+    evaluator = Evaluator(defs or {}, captcha_models=captcha_models)
     return evaluator.eval(parse(source), dict(env or {}))
 
 

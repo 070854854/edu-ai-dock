@@ -117,6 +117,12 @@ def to_long(value):
     raise ExprError(f"无法转为整数：{value}")
 
 
+def _to_bytes(value):
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value)
+    return to_text(value).encode("utf-8")
+
+
 def truthy(value):
     if value is None:
         return False
@@ -1062,6 +1068,12 @@ def _decode_utf8(data):
     return data.decode("utf-8", errors="replace")
 
 
+def _cipher_bytes(value):
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value)
+    return _b64decode(to_text(value))
+
+
 def _hexencode(data):
     return data.hex()
 
@@ -1574,7 +1586,8 @@ BUILTIN_NAMES = {
     "join", "map", "range", "md5", "base36", "pick", "largestRows", "sections", "weekRanges",
     "trim", "replace", "today", "has", "max", "min", "filter", "stripTags", "regexFirst", "regexAll",
     "contains", "split", "flatMap", "indexOf", "htmlGrid", "htmlGrids", "regexReplace", "urlEncode",
-    "captcha", "toMap", "reverse", "base64Encode", "base64Decode", "hexEncode", "hexDecode",
+    "captcha", "toMap", "reverse", "base64Encode", "base64Decode", "base64DecodeBytes",
+    "hexEncode", "hexDecode", "hexDecodeBytes",
     "aesCbcEncrypt", "aesCbcDecrypt", "rsaEncrypt", "randomString",
     "sha1", "sha256", "aesEcbEncrypt", "aesEcbDecrypt",
     "desEcbEncrypt", "desEcbDecrypt", "desCbcEncrypt", "desCbcDecrypt",
@@ -1680,11 +1693,11 @@ def call_builtin(name, args, evaluator):
             raise ExprError("range 过大")
         return list(range(start, end))
     if name == "md5":
-        return hashlib.md5(to_text(_arg(args, 0)).encode("utf-8")).hexdigest()
+        return hashlib.md5(_to_bytes(_arg(args, 0))).hexdigest()
     if name == "sha1":
-        return hashlib.sha1(to_text(_arg(args, 0)).encode("utf-8")).hexdigest()
+        return hashlib.sha1(_to_bytes(_arg(args, 0))).hexdigest()
     if name == "sha256":
-        return hashlib.sha256(to_text(_arg(args, 0)).encode("utf-8")).hexdigest()
+        return hashlib.sha256(_to_bytes(_arg(args, 0))).hexdigest()
     if name == "base36":
         return _base36(_arg(args, 0))
     if name == "pick":
@@ -1765,13 +1778,17 @@ def call_builtin(name, args, evaluator):
             return s[::-1]
         return _from_utf16_units(list(reversed(_utf16_units(s))))
     if name == "base64Encode":
-        return _b64encode(to_text(_arg(args, 0)).encode("utf-8"))
+        return _b64encode(_to_bytes(_arg(args, 0)))
     if name == "base64Decode":
         return _decode_utf8(_b64decode(to_text(_arg(args, 0))))
+    if name == "base64DecodeBytes":
+        return _b64decode(to_text(_arg(args, 0)))
     if name == "hexEncode":
-        return _hexencode(to_text(_arg(args, 0)).encode("utf-8"))
+        return _hexencode(_to_bytes(_arg(args, 0)))
     if name == "hexDecode":
         return _decode_utf8(_hexdecode(to_text(_arg(args, 0))))
+    if name == "hexDecodeBytes":
+        return _hexdecode(to_text(_arg(args, 0)))
     if name == "randomString":
         chars = to_text(_arg(args, 0))
         length = to_long(_arg(args, 1))
@@ -1795,31 +1812,31 @@ def call_builtin(name, args, evaluator):
                 raise ExprError("未声明验证码模型")
         return ""  # 文本环境无图像识别能力
     if name == "aesEcbEncrypt":
-        return _b64encode(aes_ecb_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8")))
+        return _b64encode(aes_ecb_encrypt(_to_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1))))
     if name == "aesEcbDecrypt":
-        return _decode_utf8(aes_ecb_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8")))
+        return _decode_utf8(aes_ecb_decrypt(_cipher_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1))))
     if name == "aesCbcEncrypt":
-        return _b64encode(aes_cbc_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
+        return _b64encode(aes_cbc_encrypt(_to_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1)), _to_bytes(_arg(args, 2))))
     if name == "aesCbcDecrypt":
-        return _decode_utf8(aes_cbc_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
+        return _decode_utf8(aes_cbc_decrypt(_cipher_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1)), _to_bytes(_arg(args, 2))))
     if name == "desEcbEncrypt":
-        return _b64encode(des_ecb_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8")))
+        return _b64encode(des_ecb_encrypt(_to_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1))))
     if name == "desEcbDecrypt":
-        return _decode_utf8(des_ecb_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8")))
+        return _decode_utf8(des_ecb_decrypt(_cipher_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1))))
     if name == "desCbcEncrypt":
-        return _b64encode(des_cbc_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
+        return _b64encode(des_cbc_encrypt(_to_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1)), _to_bytes(_arg(args, 2))))
     if name == "desCbcDecrypt":
-        return _decode_utf8(des_cbc_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
+        return _decode_utf8(des_cbc_decrypt(_cipher_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1)), _to_bytes(_arg(args, 2))))
     if name == "tripleDesEcbEncrypt":
-        return _b64encode(triple_des_ecb_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8")))
+        return _b64encode(triple_des_ecb_encrypt(_to_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1))))
     if name == "tripleDesEcbDecrypt":
-        return _decode_utf8(triple_des_ecb_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8")))
+        return _decode_utf8(triple_des_ecb_decrypt(_cipher_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1))))
     if name == "tripleDesCbcEncrypt":
-        return _b64encode(triple_des_cbc_encrypt(to_text(_arg(args, 0)).encode("utf-8"), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
+        return _b64encode(triple_des_cbc_encrypt(_to_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1)), _to_bytes(_arg(args, 2))))
     if name == "tripleDesCbcDecrypt":
-        return _decode_utf8(triple_des_cbc_decrypt(_b64decode(to_text(_arg(args, 0))), to_text(_arg(args, 1)).encode("utf-8"), to_text(_arg(args, 2)).encode("utf-8")))
+        return _decode_utf8(triple_des_cbc_decrypt(_cipher_bytes(_arg(args, 0)), _to_bytes(_arg(args, 1)), _to_bytes(_arg(args, 2))))
     if name == "rsaEncrypt":
-        return _b64encode(rsa_encrypt(to_text(_arg(args, 0)).encode("utf-8"), _b64decode(to_text(_arg(args, 1)))))
+        return _b64encode(rsa_encrypt(_to_bytes(_arg(args, 0)), _cipher_bytes(_arg(args, 1))))
     raise ExprError(f"未知函数：{name}")
 
 

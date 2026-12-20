@@ -517,6 +517,10 @@ schools:
     name: "大连理工大学"
     initial: "D"
 
+  - id: "DLAI"
+    name: "大连工业大学艺术与信息工程学院"
+    initial: "D"
+
   - id: "GXQGJX"
     name: "广西轻工技师学院"
     initial: "G"
@@ -541,6 +545,10 @@ schools:
     name: "广州应用科技学院"
     initial: "G"
 
+  - id: "GZCCC"
+    name: "广州城建职业学院"
+    initial: "G"
+
   - id: "HENAU"
     name: "河南农业大学"
     initial: "H"
@@ -551,6 +559,14 @@ schools:
 
   - id: "HFUE"
     name: "合肥经济学院"
+    initial: "H"
+
+  - id: "HBUVC"
+    name: "湖北城市建设职业技术学院"
+    initial: "H"
+
+  - id: "HEBPU"
+    name: "河北石油职业技术大学"
     initial: "H"
 
   - id: "SCPCFE"

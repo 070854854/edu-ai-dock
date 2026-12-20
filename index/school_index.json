@@ -1,6 +1,6 @@
 {
   "protocol_version": 1,
-  "version_id": "2026-12-17T14:09:23Z",
+  "version_id": "2026-12-20T06:09:52Z",
   "schools": [
     {
       "id": "AHCME",
@@ -2069,6 +2069,22 @@
       ]
     },
     {
+      "id": "DLAI",
+      "name": "大连工业大学艺术与信息工程学院",
+      "initial": "D",
+      "adapters": [
+        {
+          "adapter_id": "DLAI_01",
+          "adapter_name": "大连工业大学艺术与信息工程学院DLAI",
+          "category": 2,
+          "asset_js_path": "resources/DLAI/dlai.js",
+          "import_url": "http://218.24.183.144:50525/jsxsd/",
+          "description": "教务系统课表适配。登录后直接点导入即可，不需要手动进入课表页；脚本会自动读取学年学期、整学期课表与作息节次。导入前会二次确认。",
+          "maintainer": "Nexio课程表"
+        }
+      ]
+    },
+    {
       "id": "GXQGJX",
       "name": "广西轻工技师学院",
       "initial": "G",
@@ -2165,6 +2181,22 @@
       ]
     },
     {
+      "id": "GZCCC",
+      "name": "广州城建职业学院",
+      "initial": "G",
+      "adapters": [
+        {
+          "adapter_id": "GZCCC_01",
+          "adapter_name": "广州城建职业学院GZCCC",
+          "category": 2,
+          "asset_js_path": "resources/GZCCC/gzccc.js",
+          "import_url": "https://ydjw.gzccc.edu.cn/yjw/pages/kcb/home_schedule.html",
+          "description": "教务系统课表适配。登录后直接点导入即可，不需要手动进入课表页；脚本会自动读取学年学期、整学期课表与作息节次。导入前会二次确认。",
+          "maintainer": "Nexio课程表"
+        }
+      ]
+    },
+    {
       "id": "HENAU",
       "name": "河南农业大学",
       "initial": "H",
@@ -2207,6 +2239,38 @@
           "category": 2,
           "asset_js_path": "resources/HFUE/hfue.js",
           "import_url": "https://www.hfue.edu.cn/",
+          "description": "教务系统课表适配。登录后直接点导入即可，不需要手动进入课表页；脚本会自动读取学年学期、整学期课表与作息节次。导入前会二次确认。",
+          "maintainer": "Nexio课程表"
+        }
+      ]
+    },
+    {
+      "id": "HBUVC",
+      "name": "湖北城市建设职业技术学院",
+      "initial": "H",
+      "adapters": [
+        {
+          "adapter_id": "HBUVC_01",
+          "adapter_name": "湖北城市建设职业技术学院HBUVC",
+          "category": 2,
+          "asset_js_path": "resources/HBUVC/hbuvc.js",
+          "import_url": "https://yzs.hbucvc.edu.cn/mobile/home",
+          "description": "教务系统课表适配。登录后直接点导入即可，不需要手动进入课表页；脚本会自动读取学年学期、整学期课表与作息节次。导入前会二次确认。",
+          "maintainer": "Nexio课程表"
+        }
+      ]
+    },
+    {
+      "id": "HEBPU",
+      "name": "河北石油职业技术大学",
+      "initial": "H",
+      "adapters": [
+        {
+          "adapter_id": "HEBPU_01",
+          "adapter_name": "河北石油职业技术大学HEBPU",
+          "category": 2,
+          "asset_js_path": "resources/HEBPU/hebpu.js",
+          "import_url": "http://jwc.jw.hebpu.edu.cn/jwglxt/xtgl/login_slogin.html",
           "description": "教务系统课表适配。登录后直接点导入即可，不需要手动进入课表页；脚本会自动读取学年学期、整学期课表与作息节次。导入前会二次确认。",
           "maintainer": "Nexio课程表"
         }

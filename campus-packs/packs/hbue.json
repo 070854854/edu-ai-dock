@@ -48,7 +48,7 @@
     "extractExecution": "fn(b) { trim(regexFirst(b, '(?i)id\\s*=\\s*[\"\\']login-page-flowkey[\"\\'][^>]*>([^<]*)<', 1)) }",
     "extractLoginError": "fn(b) { let m = regexFirst(b, '(?i)id\\s*=\\s*[\"\\']login-error-msg[\"\\'][^>]*>([\\s\\S]*?)</', 1); trim(stripTags(m)) }",
     "timeSlotList": "['08:00-09:40','08:00-09:40','10:00-11:40','10:00-11:40','14:00-15:40','14:00-15:40','16:00-17:40','16:00-17:40','18:30-20:10','18:30-20:10','20:20-21:05']",
-    "extractRzUrl": "fn(b) { regexFirst(b, \"location[.]href\\s*=\\s*'(https?://[^']+)'\", 1) }"
+    "extractRzUrl": "fn(b) { regexFirst(b, 'location[.]href\\s*=\\s*[\"\\'](https?://[^\"\\']+)[\"\\']', 1) }"
   },
   "login": {
     "attempts": 1,
@@ -67,7 +67,7 @@
         "outputs": [
           [
             "rzUrl",
-            "extractRzUrl(body)"
+            "let u = extractRzUrl(body); len(u) > 0 ? u : (hasCasFields(body) ? finalUrl : '')"
           ]
         ],
         "check": "len(extractRzUrl(body)) > 0 || hasCasFields(body) || contains(str(finalUrl), '/jsxsd')",
@@ -174,11 +174,11 @@
             "Referer": "ssoEntryUrl"
           }
         },
-        "check": "httpStatus == 200 && contains(str(finalUrl), 'jwxt.hue.edu.cn') && !isLoginForm(body) && !hasCasFields(body) && (contains(body, '教学一体化服务平台') || contains(body, '学期理论课表') || contains(body, 'xsMain'))",
+        "check": "httpStatus == 200 && contains(str(finalUrl), origin) && !isLoginForm(body) && !hasCasFields(body) && (contains(body, '教学一体化服务平台') || contains(body, '学期理论课表') || contains(body, 'xsMain'))",
         "error": "教务系统登录失败，请稍后重试"
       }
     ],
-    "success": "httpStatus == 200 && contains(str(finalUrl), 'jwxt.hue.edu.cn') && !isLoginForm(body) && !hasCasFields(body) && (contains(body, '教学一体化服务平台') || contains(body, '学期理论课表') || contains(body, 'xsMain'))",
+    "success": "httpStatus == 200 && contains(str(finalUrl), origin) && !isLoginForm(body) && !hasCasFields(body) && (contains(body, '教学一体化服务平台') || contains(body, '学期理论课表') || contains(body, 'xsMain'))",
     "message": "extractLoginError(body)",
     "stop": "contains(body, '密码错误') || contains(body, '账号不存在') || contains(body, '帐号不存在') || contains(body, '锁定')",
     "error": "湖北第二师范学院统一身份认证登录失败，请检查学号与密码，或稍后重试",
@@ -231,7 +231,7 @@
       "maxSections": "11",
       "startDate": "trim(str(calendarStartDate))",
       "timeSlots": "timeSlotList",
-      "rows": "flatMap(htmlGrid(body, 'kbtable'), fn(cell) {\n  let col = int(cell['col']);\n  let raw = cell['html'];\n  let parts = split(raw, 'class=\"kbcontent\"');\n  let rest = len(parts) < 2 ? '' : parts[1];\n  let afterOpen = substring(rest, indexOf(rest, '>') + 1, len(rest));\n  let block = split(afterOpen, '</div>')[0];\n  let pieces = len(parts) < 2 || col < 1 || col > 7 ? [] : filter(split(block, '---------------------'), fn(piece) { len(regexFirst(piece, 'title=.周次.节次.[^>]*>([^<]+)<', 1)) > 0 });\n  map(pieces, fn(piece) {\n    let first = split(piece, '<br/>')[0];\n    let nm = trim(regexReplace(regexReplace(stripTags(first), '&nbsp;?[PO]$', ''), ' [PO]$', ''));\n    let ws = regexFirst(piece, 'title=.周次.节次.[^>]*>([^<]+)<', 1);\n    let brackets = split(ws, '[');\n    let weekText = split(brackets[0], '(')[0];\n    let secRaw = replace(split(brackets[1], ']')[0], '节', '');\n    let secs = contains(secRaw, '-') ? sections(secRaw, '') : [int(secRaw), int(secRaw)];\n    let spans = sections(replace(split(brackets[1], ']')[0], '节', ''), '');\n    { day: col, name: nm, teacher: trim(stripTags(regexFirst(piece, 'title=.老师.[^>]*>([^<]+)<', 1))), room: trim(stripTags(regexFirst(piece, 'title=.教室.[^>]*>([^<]+)<', 1))), startSection: int(spans[0]), endSection: int(spans[1]), weeks: weekRanges(weekText) }\n  })\n})",
+      "rows": "flatMap(htmlGrid(body, 'kbtable'), fn(cell) {\n  let col = int(cell['col']);\n  let raw = cell['html'];\n  let marked = regexReplace(raw, '(?i)<div[^>]*class\\s*=\\s*[\"\\']kbcontent[\"\\'][^>]*>', '@@DET@@');\n  let parts = split(marked, '@@DET@@');\n  let block = len(parts) < 2 ? '' : split(parts[1], '</div>')[0];\n  let pieces = len(parts) < 2 || col < 1 || col > 7 ? [] : filter(split(regexReplace(block, '-{5,}', '@@E@@'), '@@E@@'), fn(piece) {\n    len(regexFirst(piece, 'title=.周次.节次.[^>]*>([^<]+)<', 1)) > 0 && len(regexFirst(piece, '\\[[^\\]]*节\\]', 0)) > 0\n  });\n  map(pieces, fn(piece) {\n    let first = split(regexReplace(piece, '(?i)<br\\s*/?>', '@@BR@@'), '@@BR@@')[0];\n    let nm = trim(regexReplace(regexReplace(stripTags(first), '&nbsp;?[PO]$', ''), ' [PO]$', ''));\n    let ws = regexFirst(piece, 'title=.周次.节次.[^>]*>([^<]+)<', 1);\n    let brackets = split(ws, '[');\n    let weekText = brackets[0];\n    let secRaw = replace(split(brackets[1], ']')[0], '节', '');\n    let parsedSecs = sections(secRaw, '');\n    let secs = parsedSecs != null ? parsedSecs : [int(secRaw), int(secRaw)];\n    { day: col, name: nm, teacher: trim(stripTags(regexFirst(piece, 'title=.老师.[^>]*>([^<]+)<', 1))), room: trim(stripTags(regexFirst(piece, 'title=.教室.[^>]*>([^<]+)<', 1))), startSection: int(secs[0]), endSection: int(secs[1]), weeks: weekRanges(weekText) }\n  })\n})",
       "row": {
         "name": "pick(row, ['name'])",
         "code": "''",

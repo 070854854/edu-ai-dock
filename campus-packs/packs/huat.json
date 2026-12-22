@@ -31,7 +31,7 @@
     }
   ],
   "login": {
-    "attempts": 4,
+    "attempts": 2,
     "steps": [
       {
         "request": {
@@ -45,7 +45,7 @@
             "User-Agent": "'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'"
           }
         },
-        "check": "contains(body, 'pwdEncryptSalt') && contains(body, 'name=\"execution\"')",
+        "check": "regexFirst(body, '(?i)pwdEncryptSalt', 0) != '' && regexFirst(body, '(?i)name\\s*=\\s*[\"\\']execution[\"\\']', 0) != ''",
         "error": "统一身份认证登录页加载失败，请检查网络后重试",
         "outputs": [
           [
@@ -54,11 +54,11 @@
           ],
           [
             "casSalt",
-            "let tag = regexFirst(body, '<input[^>]*id=\"pwdEncryptSalt\"[^>]*>', 0); let v = regexFirst(tag, 'value=\"([^\"]*)\"', 1); len(trim(v)) > 0 ? trim(v) : regexFirst(body, 'name=\"pwdEncryptSalt\"[^>]*value=\"([^\"]*)\"', 1)"
+            "let tag1 = regexFirst(body, '(?i)<input[^>]*id\\s*=\\s*[\"\\']pwdEncryptSalt[\"\\'][^>]*>', 0); let v1 = regexFirst(tag1, '(?i)value\\s*=\\s*[\"\\']([^\"\\']*)[\"\\']', 1); let tag2 = regexFirst(body, '(?i)<input[^>]*name\\s*=\\s*[\"\\']pwdEncryptSalt[\"\\'][^>]*>', 0); let v2 = regexFirst(tag2, '(?i)value\\s*=\\s*[\"\\']([^\"\\']*)[\"\\']', 1); len(trim(v1)) > 0 ? trim(v1) : trim(v2)"
           ],
           [
             "casExec",
-            "let tag = regexFirst(body, '<input[^>]*name=\"execution\"[^>]*>', 0); let v = regexFirst(tag, 'value=\"([^\"]*)\"', 1); len(trim(v)) > 0 ? trim(v) : trim(regexFirst(regexFirst(body, '<input[^>]*id=\"execution\"[^>]*>', 0), 'value=\"([^\"]*)\"', 1))"
+            "let tag1 = regexFirst(body, '(?i)<input[^>]*name\\s*=\\s*[\"\\']execution[\"\\'][^>]*>', 0); let v1 = regexFirst(tag1, '(?i)value\\s*=\\s*[\"\\']([^\"\\']*)[\"\\']', 1); let tag2 = regexFirst(body, '(?i)<input[^>]*id\\s*=\\s*[\"\\']execution[\"\\'][^>]*>', 0); let v2 = regexFirst(tag2, '(?i)value\\s*=\\s*[\"\\']([^\"\\']*)[\"\\']', 1); len(trim(v1)) > 0 ? trim(v1) : trim(v2)"
           ]
         ]
       },
@@ -142,8 +142,8 @@
             ]
           ]
         },
-        "check": "int(pick(body, ['code'])) == 200 && body['data'] != null && len(str(body['data']['token'])) > 0",
-        "message": "str(pick(body, ['msg']))",
+        "check": "str(pick(body, ['code'])) == '200' && body['data'] != null && len(str(body['data']['token'])) > 0",
+        "message": "let m = regexFirst(body, '(?i)id\\s*=\\s*[\"\\']showErrorTip[\"\\'][^>]*>([\\s\\S]*?)</', 1); trim(stripTags(m))",
         "error": "登录教务系统失败，请稍后重试",
         "outputs": [
           [
@@ -153,8 +153,8 @@
         ]
       }
     ],
-    "success": "int(pick(body, ['code'])) == 200 && body['data'] != null && len(str(body['data']['token'])) > 0",
-    "stop": "contains(str(body), '用户名或者密码有误') || contains(str(body), '密码错误') || contains(str(body), '锁定') || contains(str(body), '冻结')",
+    "success": "str(pick(body, ['code'])) == '200' && body['data'] != null && len(str(body['data']['token'])) > 0",
+    "stop": "contains(str(body), '用户名或者密码有误') || contains(str(body), '用户名或密码有误') || contains(str(body), '密码错误') || contains(str(body), '密码有误') || contains(str(body), '账号已锁定') || contains(str(body), '账户已锁定') || contains(str(body), '锁定') || contains(str(body), '冻结')",
     "error": "登录失败：请检查学号、密码，或稍后重试",
     "sessionTtlMinutes": 30,
     "sessionExpired": "httpStatus == 401 || contains(str(body), 'token已失效') || contains(str(body), '用户令牌不存在')"
@@ -218,11 +218,11 @@
         ],
         [
           "startDate",
-          "let rows = body['data']; let cur = filter(rows, fn(r) { str(r['currYearTerm']) == '1' }); let one = len(cur) > 0 ? cur[0] : rows[0]; str(one['beginDate'])"
+          "let one = filter(body['data'], fn(r) { str(r['currYearTerm']) == '1' })[0] == null ? body['data'][0] : filter(body['data'], fn(r) { str(r['currYearTerm']) == '1' })[0]; let ps = regexAll(str(one['beginDate']), '[0-9]+', 0); len(ps) >= 3 ? ps[0] + '-' + padStart(ps[1], 2, '0') + '-' + padStart(ps[2], 2, '0') : ''"
         ],
         [
           "totalWeeks",
-          "let rows = body['data']; let cur = filter(rows, fn(r) { str(r['currYearTerm']) == '1' }); let one = len(cur) > 0 ? cur[0] : rows[0]; int(one['endWeek']) > 0 ? int(one['endWeek']) : 20"
+          "let rows = body['data']; let cur = filter(rows, fn(r) { str(r['currYearTerm']) == '1' }); let one = len(cur) > 0 ? cur[0] : rows[0]; let w = trim(str(one['endWeek'])); let n = len(w) > 0 ? int(w) : 0; n > 0 ? n : 20"
         ],
         [
           "termMap",
@@ -267,16 +267,16 @@
       "term": "termId",
       "startDate": "startDate",
       "maxSections": "14",
-      "rows": "body['data'] == null ? [] : body['data']",
+      "rows": "let rows = body['data'] == null ? [] : body['data']; filter(rows, fn(r) { trim(str(pick(r, ['courName']))) != '' && trim(str(pick(r, ['weekDay']))) != '' && trim(str(pick(r, ['startSection']))) != '' && trim(str(pick(r, ['endSection']))) != '' })",
       "row": {
         "name": "trim(str(pick(row, ['courName'])))",
         "code": "str(pick(row, ['courId']))",
         "group": "str(pick(row, ['courOrder']))",
         "teacher": "row['teacherList'] == null ? (row['teachResponse'] == null ? '' : str(row['teachResponse']['teacherName'])) : join(map(row['teacherList'], fn(t) { str(pick(t, ['teacherName'])) }), '、')",
         "room": "str(pick(row, ['roomId']))",
-        "sections": "[int(pick(row, ['startSection'])), int(pick(row, ['endSection']))]",
+        "sections": "let a = trim(str(pick(row, ['startSection']))); let b = trim(str(pick(row, ['endSection']))); len(a) > 0 && len(b) > 0 ? [int(a), int(b)] : null",
         "note": "let a = trim(str(pick(row, ['arrangeMemo']))); a != '' ? a : trim(str(pick(row, ['taskMemo'])))",
-        "day": "int(pick(row, ['weekDay']))"
+        "day": "let d = trim(str(pick(row, ['weekDay']))); len(d) > 0 ? int(d) : null"
       }
     },
     {
@@ -349,7 +349,7 @@
           "key": "term"
         }
       ],
-      "check": "int(pick(body, ['code'])) == 200 && pick(body, ['data']) != null",
+      "check": "str(pick(body, ['code'])) == '200' && pick(body, ['data']) != null",
       "message": "str(pick(body, ['msg']))",
       "error": "查询成绩失败，请稍后重试"
     },
@@ -421,7 +421,7 @@
           "expr": "row['teacherList'] == null ? (row['teachResponse'] == null ? '' : str(row['teachResponse']['teacherName'])) : join(map(row['teacherList'], fn(t) { str(pick(t, ['teacherName'])) }), '、')"
         }
       ],
-      "check": "int(pick(body, ['code'])) == 200 && pick(body, ['data']) != null",
+      "check": "str(pick(body, ['code'])) == '200' && pick(body, ['data']) != null",
       "message": "str(pick(body, ['msg']))",
       "error": "查询考试安排失败，请稍后重试"
     }

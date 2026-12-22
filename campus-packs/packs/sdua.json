@@ -57,7 +57,7 @@
           "Referer": "trim(baseUrl) + '/student/courseSelect/thisSemesterCurriculum/index'"
         }
       },
-      "check": "contains(str(body), 'programPlanCode=')",
+      "check": "contains(str(body), 'dateList=')",
       "error": "课表数据加载失败：请确认当前学期有课表并重新导入 Cookie",
       "outputs": [
         [
@@ -66,7 +66,7 @@
         ],
         [
           "planNumber",
-          "str(body['dateList'][0]['programPlanCode'])"
+          "len(body['dateList']) > 0 ? str(body['dateList'][0]['programPlanCode']) : ''"
         ]
       ]
     },
@@ -91,20 +91,20 @@
           ]
         ]
       },
-      "check": "contains(str(body), 'sectionTime=') && contains(str(body), 'zc=')",
+      "check": "len(trim(str(planNumber))) == 0 || (contains(str(body), 'sectionTime=') && contains(str(body), 'zc='))",
       "error": "作息时间或周历加载失败：请稍后重试或重新导入 Cookie",
       "outputs": [
         [
           "weekCount",
-          "len(replace(str(body['section']['zc']), '0', ''))"
+          "len(trim(str(planNumber))) == 0 ? 0 : maxWeekOf(body['section']['zc'])"
         ],
         [
           "maxSection",
-          "int(body['section']['tjc'])"
+          "len(trim(str(planNumber))) == 0 ? 10 : int(body['section']['tjc'])"
         ],
         [
           "timeSlotList",
-          "map(filter(body['sectionTime'], fn(x) { str(x['validSession']) == '1' }), fn(x) { let s = str(x['startTime']); let e = str(x['endTime']); toMap([['number', int(x['id']['session'])], ['startTime', substring(s, 0, 2) + ':' + substring(s, 2, 4)], ['endTime', substring(e, 0, 2) + ':' + substring(e, 2, 4)]]) })"
+          "len(trim(str(planNumber))) == 0 ? [] : map(filter(body['sectionTime'], fn(x) { str(x['validSession']) == '1' }), fn(x) { toMap([['number', int(x['id']['session'])], ['startTime', fmtTime(x['startTime'])], ['endTime', fmtTime(x['endTime'])]]) })"
         ]
       ]
     }
@@ -112,7 +112,9 @@
   "defs": {
     "examParts": "fn(s) { split(trim(str(s)), '\n') }",
     "examLine": "fn(row, n) { let p = examParts(row['title']); n < len(p) ? trim(p[n]) : '' }",
-    "examTitle": "fn(row) { let p = examParts(row['title']); len(p) > 0 ? trim(p[0]) : '' }"
+    "examTitle": "fn(row) { let p = examParts(row['title']); len(p) > 0 ? trim(p[0]) : '' }",
+    "fmtTime": "fn(t) { let a = regexFirst(str(t), '([0-9]{1,2}):?([0-9]{2})', 1); let b = regexFirst(str(t), '([0-9]{1,2}):?([0-9]{2})', 2); len(a) > 0 && len(b) > 0 ? padStart(a, 2, '0') + ':' + b : '' }",
+    "maxWeekOf": "fn(mask) { let m = str(mask); let idxs = flatMap(range(0, len(m)), fn(i) { charAt(m, i) == '1' ? [i + 1] : [] }); len(idxs) > 0 ? idxs[len(idxs) - 1] : 0 }"
   },
   "capabilities": [
     {
@@ -136,7 +138,7 @@
       "term": "str(termCode)",
       "maxSections": "int(maxSection)",
       "timeSlots": "timeSlotList",
-      "rows": "let groups = body['dateList'];\nlet rows = groups != null ? flatMap(groups, fn(g) {\n  let courses = g['selectCourseList'];\n  courses != null ? flatMap(courses, fn(c) {\n    let places = c['timeAndPlaceList'];\n    places != null ? flatMap(places, fn(t) {\n      let mask = str(t['classWeek']);\n      let weeks = flatMap(range(0, len(mask)), fn(i) { charAt(mask, i) == '1' ? [i + 1] : [] });\n      let start = int(t['classSessions']);\n      let count = int(t['continuingSession']);\n      let teacher = trim(replace(str(c['attendClassTeacher']), '*', ''));\n      [{\n        name: trim(str(c['courseName'])),\n        code: str(c['id']['coureNumber']),\n        group: str(c['programPlanName']),\n        teacher: teacher,\n        room: trim(str(t['campusName']) + ' ' + str(t['teachingBuildingName']) + ' ' + str(t['classroomName'])),\n        sections: [start, start + count - 1],\n        day: int(t['classDay']),\n        weeks: weeks,\n        note: ''\n      }]\n    }) : []\n  }) : []\n}) : [];\nfilter(rows, fn(r) { len(r['name']) > 0 && r['day'] >= 1 && r['day'] <= 7 && len(r['weeks']) > 0 && r['sections'][0] >= 1 && r['sections'][1] >= r['sections'][0] })",
+      "rows": "let groups = body['dateList'];\nlet rows = groups != null ? flatMap(groups, fn(g) {\n  let courses = g['selectCourseList'];\n  courses != null ? flatMap(courses, fn(c) {\n    let places = c['timeAndPlaceList'];\n    places != null ? flatMap(places, fn(t) {\n      let mask = str(t['classWeek']);\n      let weeks = flatMap(range(0, len(mask)), fn(i) { charAt(mask, i) == '1' ? [i + 1] : [] });\n      let start = int(t['classSessions']);\n      let count = int(t['continuingSession']);\n      let ct = trim(str(pick(t, ['courseTeacher']))); let teacher = trim(replace(ct != '' ? ct : str(c['attendClassTeacher']), '*', ''));\n      [{\n        name: trim(str(c['courseName'])),\n        code: str(c['id']['coureNumber']),\n        group: str(c['programPlanName']),\n        teacher: teacher,\n        room: join(filter(map([str(t['campusName']), str(t['teachingBuildingName']), str(t['classroomName'])], fn(x) { trim(x) }), fn(x) { len(x) > 0 }), ' '),\n        sections: [start, start + count - 1],\n        day: int(t['classDay']),\n        weeks: weeks,\n        note: ''\n      }]\n    }) : []\n  }) : []\n}) : [];\nfilter(rows, fn(r) { len(r['name']) > 0 && r['day'] >= 1 && r['day'] <= 7 && len(r['weeks']) > 0 && r['sections'][0] >= 1 && r['sections'][1] >= r['sections'][0] })",
       "row": {
         "name": "str(row['name'])",
         "code": "str(row['code'])",
@@ -208,7 +210,7 @@
       },
       "pagination": {
         "size": 100,
-        "total": "int(body['list']['pageContext']['totalCount'])",
+        "total": "let t = body['list']['pageContext']['totalCount']; t == null ? 0 : int(t)",
         "maxPages": 10
       },
       "rows": "body['list']['records']",
@@ -281,6 +283,11 @@
           "label": "地点",
           "expr": "join(filter([examLine(row, 2), examLine(row, 3), examLine(row, 4)], fn(x) { len(x) > 0 }), ' ')",
           "key": "location"
+        },
+        {
+          "label": "考试名称",
+          "expr": "examTitle(row)",
+          "key": "examName"
         }
       ],
       "check": "contains(str(body), 'start=') && contains(str(body), 'title=') || trim(str(body)) == '[]'",

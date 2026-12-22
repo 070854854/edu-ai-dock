@@ -436,6 +436,29 @@
         }
       ],
       "path": "packs/hnae.json"
+    },
+    {
+      "id": "sdua",
+      "name": "山东航空学院教务（URP）",
+      "description": "山东航空学院 URP 综合教务适配：在校园网或学校 VPN 下登录教务并导入 Cookie，可同步学期课表、查询历年成绩与考试安排。",
+      "version": "1.0.0",
+      "maintainer": "Miccccy",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "历年成绩"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        }
+      ],
+      "path": "packs/sdua.json"
     }
   ]
 }

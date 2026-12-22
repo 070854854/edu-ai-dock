@@ -1,0 +1,429 @@
+{
+  "protocol_version": 2,
+  "id": "huat",
+  "name": "湖北汽车工业学院教务",
+  "version": "1.0.3",
+  "maintainer": "feiflyzero",
+  "category": "school",
+  "description": "湖北汽车工业学院教务综合信息管理平台（neweas）：通过学校统一身份认证自动登录，可同步学期课表、查询成绩与考试安排。",
+  "fields": [
+    {
+      "key": "username",
+      "label": "学号",
+      "kind": "text",
+      "required": true,
+      "group": "账号配置"
+    },
+    {
+      "key": "password",
+      "label": "教务密码",
+      "kind": "secret",
+      "required": true,
+      "group": "账号配置"
+    },
+    {
+      "key": "baseUrl",
+      "label": "教务地址",
+      "kind": "url",
+      "required": true,
+      "default": "https://neweas.huat.edu.cn",
+      "group": "教务设置"
+    }
+  ],
+  "login": {
+    "attempts": 4,
+    "steps": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "regexReplace(trim(baseUrl), '/+$', '') + '/login'",
+          "raw": true,
+          "manualRedirect": true,
+          "acceptHttpError": true,
+          "headers": {
+            "Accept": "'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'",
+            "User-Agent": "'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'"
+          }
+        },
+        "check": "contains(body, 'pwdEncryptSalt') && contains(body, 'name=\"execution\"')",
+        "error": "统一身份认证登录页加载失败，请检查网络后重试",
+        "outputs": [
+          [
+            "casUrl",
+            "replace(finalUrl, 'http://cas.huat.edu.cn', 'https://cas.huat.edu.cn')"
+          ],
+          [
+            "casSalt",
+            "let tag = regexFirst(body, '<input[^>]*id=\"pwdEncryptSalt\"[^>]*>', 0); let v = regexFirst(tag, 'value=\"([^\"]*)\"', 1); len(trim(v)) > 0 ? trim(v) : regexFirst(body, 'name=\"pwdEncryptSalt\"[^>]*value=\"([^\"]*)\"', 1)"
+          ],
+          [
+            "casExec",
+            "let tag = regexFirst(body, '<input[^>]*name=\"execution\"[^>]*>', 0); let v = regexFirst(tag, 'value=\"([^\"]*)\"', 1); len(trim(v)) > 0 ? trim(v) : trim(regexFirst(regexFirst(body, '<input[^>]*id=\"execution\"[^>]*>', 0), 'value=\"([^\"]*)\"', 1))"
+          ]
+        ]
+      },
+      {
+        "request": {
+          "method": "POST",
+          "url": "casUrl",
+          "contentType": "application/x-www-form-urlencoded",
+          "headers": {
+            "Content-Type": "'application/x-www-form-urlencoded'",
+            "Accept": "'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'",
+            "Referer": "casUrl",
+            "User-Agent": "'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'"
+          },
+          "body": [
+            [
+              "username",
+              "trim(username)"
+            ],
+            [
+              "password",
+              "aesCbcEncrypt(randomString('ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678', 64) + password, casSalt, randomString('ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678', 16))"
+            ],
+            [
+              "captcha",
+              "''"
+            ],
+            [
+              "lt",
+              "''"
+            ],
+            [
+              "execution",
+              "casExec"
+            ],
+            [
+              "_eventId",
+              "'submit'"
+            ],
+            [
+              "cllt",
+              "'userNameLogin'"
+            ],
+            [
+              "dllt",
+              "'generalLogin'"
+            ],
+            [
+              "rmShown",
+              "'1'"
+            ]
+          ],
+          "raw": true,
+          "manualRedirect": true,
+          "acceptHttpError": true
+        },
+        "check": "contains(str(finalUrl), 'token=')",
+        "message": "trim(regexFirst(body, 'id=\"showErrorTip\"[^>]*>([^<]+)', 1))",
+        "error": "统一身份认证登录失败：请检查学号与密码",
+        "outputs": [
+          [
+            "casToken",
+            "regexFirst(str(finalUrl), '[?&#]token=([^&#]+)', 1)"
+          ]
+        ]
+      },
+      {
+        "request": {
+          "method": "POST",
+          "url": "regexReplace(trim(baseUrl), '/+$', '') + '/api/casLogin'",
+          "contentType": "application/json",
+          "headers": {
+            "Content-Type": "'application/json'",
+            "Referer": "trim(baseUrl) + '/'",
+            "User-Agent": "'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'"
+          },
+          "body": [
+            [
+              "token",
+              "casToken"
+            ]
+          ]
+        },
+        "check": "int(pick(body, ['code'])) == 200 && body['data'] != null && len(str(body['data']['token'])) > 0",
+        "message": "str(pick(body, ['msg']))",
+        "error": "登录教务系统失败，请稍后重试",
+        "outputs": [
+          [
+            "token",
+            "str(body['data']['token'])"
+          ]
+        ]
+      }
+    ],
+    "success": "int(pick(body, ['code'])) == 200 && body['data'] != null && len(str(body['data']['token'])) > 0",
+    "stop": "contains(str(body), '用户名或者密码有误') || contains(str(body), '密码错误') || contains(str(body), '锁定') || contains(str(body), '冻结')",
+    "error": "登录失败：请检查学号、密码，或稍后重试",
+    "sessionTtlMinutes": 30,
+    "sessionExpired": "httpStatus == 401 || contains(str(body), 'token已失效') || contains(str(body), '用户令牌不存在')"
+  },
+  "prepare": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "regexReplace(trim(baseUrl), '/+$', '') + '/api/exam/selectById'",
+        "contentType": "application/json",
+        "headers": {
+          "Content-Type": "'application/json'",
+          "X-Token": "trim(token)",
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'"
+        },
+        "body": [
+          [
+            "_",
+            "'1'"
+          ]
+        ]
+      },
+      "check": "body['data'] != null && str(body['data']['studentId']) != ''",
+      "message": "str(body['msg'])",
+      "error": "获取学生信息失败，请稍后重试",
+      "outputs": [
+        [
+          "studentId",
+          "str(body['data']['studentId'])"
+        ],
+        [
+          "studentName",
+          "str(body['data']['studentName'])"
+        ]
+      ]
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "regexReplace(trim(baseUrl), '/+$', '') + '/api/semester/list'",
+        "contentType": "application/json",
+        "headers": {
+          "Content-Type": "'application/json'",
+          "X-Token": "trim(token)",
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'"
+        },
+        "body": [
+          [
+            "_",
+            "'1'"
+          ]
+        ]
+      },
+      "check": "body['data'] != null && len(body['data']) > 0",
+      "message": "str(body['msg'])",
+      "error": "获取学期信息失败，请稍后重试",
+      "outputs": [
+        [
+          "termId",
+          "let rows = body['data']; let cur = filter(rows, fn(r) { str(r['currYearTerm']) == '1' }); let one = len(cur) > 0 ? cur[0] : rows[0]; str(one['yearTermID'])"
+        ],
+        [
+          "startDate",
+          "let rows = body['data']; let cur = filter(rows, fn(r) { str(r['currYearTerm']) == '1' }); let one = len(cur) > 0 ? cur[0] : rows[0]; str(one['beginDate'])"
+        ],
+        [
+          "totalWeeks",
+          "let rows = body['data']; let cur = filter(rows, fn(r) { str(r['currYearTerm']) == '1' }); let one = len(cur) > 0 ? cur[0] : rows[0]; int(one['endWeek']) > 0 ? int(one['endWeek']) : 20"
+        ],
+        [
+          "termMap",
+          "join(map(body['data'], fn(r) { str(r['yearTermID']) + '=' + str(r['yearTermName']) }), ';')"
+        ]
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": "学期课表",
+      "action": "同步课表",
+      "request": {
+        "method": "POST",
+        "url": "regexReplace(trim(baseUrl), '/+$', '') + '/api/teachTask/listForWeek'",
+        "contentType": "application/json",
+        "headers": {
+          "Content-Type": "'application/json'",
+          "X-Token": "trim(token)",
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'"
+        },
+        "body": [
+          [
+            "weekNum",
+            "str(week)"
+          ],
+          [
+            "yearTermId",
+            "termId"
+          ],
+          [
+            "studId",
+            "studentId"
+          ]
+        ]
+      },
+      "once": false,
+      "probe": false,
+      "totalWeeks": "totalWeeks",
+      "term": "termId",
+      "startDate": "startDate",
+      "maxSections": "14",
+      "rows": "body['data'] == null ? [] : body['data']",
+      "row": {
+        "name": "trim(str(pick(row, ['courName'])))",
+        "code": "str(pick(row, ['courId']))",
+        "group": "str(pick(row, ['courOrder']))",
+        "teacher": "row['teacherList'] == null ? (row['teachResponse'] == null ? '' : str(row['teachResponse']['teacherName'])) : join(map(row['teacherList'], fn(t) { str(pick(t, ['teacherName'])) }), '、')",
+        "room": "str(pick(row, ['roomId']))",
+        "sections": "[int(pick(row, ['startSection'])), int(pick(row, ['endSection']))]",
+        "note": "let a = trim(str(pick(row, ['arrangeMemo']))); a != '' ? a : trim(str(pick(row, ['taskMemo'])))",
+        "day": "int(pick(row, ['weekDay']))"
+      }
+    },
+    {
+      "id": "grades",
+      "kind": "records",
+      "title": "成绩查询",
+      "action": "查询成绩",
+      "request": {
+        "method": "POST",
+        "url": "regexReplace(trim(baseUrl), '/+$', '') + '/api/grade/select'",
+        "contentType": "application/json",
+        "headers": {
+          "Content-Type": "'application/json'",
+          "X-Token": "trim(token)",
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'"
+        },
+        "body": [
+          [
+            "yearTermId",
+            "''"
+          ],
+          [
+            "studId",
+            "studentId"
+          ],
+          [
+            "currentPage",
+            "str(page)"
+          ],
+          [
+            "pageSize",
+            "str(pageSize)"
+          ],
+          [
+            "status",
+            "''"
+          ]
+        ]
+      },
+      "pagination": {
+        "size": 100,
+        "total": "let t = body['data']['total']; t == null ? 0 : int(t)",
+        "maxPages": 10
+      },
+      "rows": "body['data'] == null ? [] : (body['data']['records'] == null ? [] : body['data']['records'])",
+      "rowTitle": "trim(str(pick(row, ['courName'])))",
+      "columns": [
+        {
+          "label": "成绩",
+          "expr": "let s = str(pick(row, ['percAchieve'])); len(s) > 0 ? s : (len(str(pick(row, ['achieveGrade1']))) > 0 ? str(pick(row, ['achieveGrade1'])) : (len(str(pick(row, ['achieveGrade2']))) > 0 ? str(pick(row, ['achieveGrade2'])) : str(pick(row, ['noAchieveCause']))))",
+          "key": "score"
+        },
+        {
+          "label": "学分",
+          "expr": "str(pick(row, ['courCredit']))",
+          "key": "credits"
+        },
+        {
+          "label": "绩点",
+          "expr": "str(pick(row, ['achieveQuot']))"
+        },
+        {
+          "label": "修读方式",
+          "expr": "str(pick(row, ['reupFlagName']))",
+          "key": "type"
+        },
+        {
+          "label": "学期",
+          "expr": "let m = regexFirst(termMap, str(row['yearTermId']) + '=([^;]*)', 1); len(trim(m)) > 0 ? trim(m) : str(row['yearTermId'])",
+          "key": "term"
+        }
+      ],
+      "check": "int(pick(body, ['code'])) == 200 && pick(body, ['data']) != null",
+      "message": "str(pick(body, ['msg']))",
+      "error": "查询成绩失败，请稍后重试"
+    },
+    {
+      "id": "exams",
+      "kind": "records",
+      "title": "考试安排",
+      "action": "查询考试",
+      "request": {
+        "method": "POST",
+        "url": "regexReplace(trim(baseUrl), '/+$', '') + '/api/exam/list'",
+        "contentType": "application/json",
+        "headers": {
+          "Content-Type": "'application/json'",
+          "X-Token": "trim(token)",
+          "User-Agent": "'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'"
+        },
+        "body": [
+          [
+            "yearTermId",
+            "termId"
+          ],
+          [
+            "studId",
+            "studentId"
+          ],
+          [
+            "currentPage",
+            "1"
+          ],
+          [
+            "pageSize",
+            "100"
+          ],
+          [
+            "reUpFlag",
+            "''"
+          ]
+        ]
+      },
+      "rows": "body['data'] == null ? [] : (body['data']['records'] == null ? [] : body['data']['records'])",
+      "rowTitle": "trim(str(pick(row, ['courName'])))",
+      "columns": [
+        {
+          "label": "时间",
+          "expr": "let d = str(pick(row, ['examDate'])); let t = str(pick(row, ['timeExplain'])); len(d) > 0 || len(t) > 0 ? trim(d + ' ' + t) : '暂未安排'",
+          "key": "time"
+        },
+        {
+          "label": "地点",
+          "expr": "str(pick(row, ['roomId']))",
+          "key": "location"
+        },
+        {
+          "label": "考试类型",
+          "expr": "str(pick(row, ['examType']))",
+          "key": "examName"
+        },
+        {
+          "label": "周次节次",
+          "expr": "str(pick(row, ['weekSection']))"
+        },
+        {
+          "label": "校区",
+          "expr": "str(pick(row, ['schoolAddr']))"
+        },
+        {
+          "label": "教师",
+          "expr": "row['teacherList'] == null ? (row['teachResponse'] == null ? '' : str(row['teachResponse']['teacherName'])) : join(map(row['teacherList'], fn(t) { str(pick(t, ['teacherName'])) }), '、')"
+        }
+      ],
+      "check": "int(pick(body, ['code'])) == 200 && pick(body, ['data']) != null",
+      "message": "str(pick(body, ['msg']))",
+      "error": "查询考试安排失败，请稍后重试"
+    }
+  ]
+}

@@ -683,6 +683,12 @@ class Checker:
         if not isinstance(d, dict):
             self.err("顶层必须是 JSON 对象")
             return
+        try:
+            size = self.path.stat().st_size
+            if size > 1_048_576:
+                self.err(f"包文件大小 {size} 字节超过客户端 MAX_DOWNLOAD_BYTES（1MB），会导致无法下载；请压缩或拆分大模型权重（如 weights_dtype: float16）")
+        except OSError:
+            pass
         pv = d.get("protocol_version", 2)
         if not isinstance(pv, int) or pv != 2:
             self.err(f"protocol_version 必须为 2（当前 {pv!r}）")

@@ -31,7 +31,7 @@
     }
   ],
   "login": {
-    "attempts": 2,
+    "attempts": 3,
     "steps": [
       {
         "request": {
@@ -395,7 +395,7 @@
       "columns": [
         {
           "label": "时间",
-          "expr": "let d = trim(str(pick(row, ['examDate']))); let t = trim(str(pick(row, ['timeExplain']))); let pat = '([0-9]{1,2}):([0-9]{2})[ ]*[-~—–至到][ ]*([0-9]{1,2}):([0-9]{2})'; let r = regexFirst(t, pat, 0); let pm = contains(t, '下午') || contains(t, '晚上') || contains(t, '中午') || contains(t, '傍晚'); let h1 = len(r) > 0 ? int(regexFirst(t, pat, 1)) : 0; let b1 = len(r) > 0 ? int(regexFirst(t, pat, 2)) : 0; let h2 = len(r) > 0 ? int(regexFirst(t, pat, 3)) : 0; let b2 = len(r) > 0 ? int(regexFirst(t, pat, 4)) : 0; let a1 = (pm && h1 < 12) ? h1 + 12 : h1; let a2 = (pm && h2 < 12) ? h2 + 12 : h2; let rng = padStart(str(a1), 2, '0') + ':' + padStart(str(b1), 2, '0') + '-' + padStart(str(a2), 2, '0') + ':' + padStart(str(b2), 2, '0'); let tail = len(r) > 0 ? substring(t, indexOf(t, r) + len(r)) : ''; let p2 = '([0-9]{1,2}):([0-9]{2})'; let oneRaw = regexFirst(t, p2, 0); let s1 = len(oneRaw) > 0 ? int(regexFirst(t, p2, 1)) : 0; let m1 = len(oneRaw) > 0 ? int(regexFirst(t, p2, 2)) : 0; let sh = (pm && s1 < 12) ? s1 + 12 : s1; let one = padStart(str(sh), 2, '0') + ':' + padStart(str(m1), 2, '0'); let tm = len(r) > 0 ? rng + tail : (len(oneRaw) > 0 ? one : t); (len(d) > 0 || len(tm) > 0) ? trim(d + ' ' + tm) : '暂未安排'",
+          "expr": "let d = trim(str(pick(row, ['examDate']))); let t = replace(trim(str(pick(row, ['timeExplain']))), '：', ':'); let pat = '([0-9]{1,2}):([0-9]{2})[ ]*[-~～—–至到][ ]*([0-9]{1,2}):([0-9]{2})'; let r = regexFirst(t, pat, 0); let pm = contains(t, '下午') || contains(t, '晚上') || contains(t, '中午') || contains(t, '傍晚'); let h1 = len(r) > 0 ? int(regexFirst(t, pat, 1)) : 0; let b1 = len(r) > 0 ? int(regexFirst(t, pat, 2)) : 0; let h2 = len(r) > 0 ? int(regexFirst(t, pat, 3)) : 0; let b2 = len(r) > 0 ? int(regexFirst(t, pat, 4)) : 0; let a1 = (pm && h1 < 12) ? h1 + 12 : h1; let a2 = (pm && h2 < 12) ? h2 + 12 : h2; let rng = padStart(str(a1), 2, '0') + ':' + padStart(str(b1), 2, '0') + '-' + padStart(str(a2), 2, '0') + ':' + padStart(str(b2), 2, '0'); let tail = len(r) > 0 ? substring(t, indexOf(t, r) + len(r)) : ''; let p2 = '([0-9]{1,2}):([0-9]{2})'; let oneRaw = regexFirst(t, p2, 0); let s1 = len(oneRaw) > 0 ? int(regexFirst(t, p2, 1)) : 0; let m1 = len(oneRaw) > 0 ? int(regexFirst(t, p2, 2)) : 0; let sh = (pm && s1 < 12) ? s1 + 12 : s1; let one = padStart(str(sh), 2, '0') + ':' + padStart(str(m1), 2, '0'); let tm = len(r) > 0 ? rng + tail : (len(oneRaw) > 0 ? one : t); (len(d) > 0 || len(tm) > 0) ? trim(d + ' ' + tm) : '暂未安排'",
           "key": "time"
         },
         {

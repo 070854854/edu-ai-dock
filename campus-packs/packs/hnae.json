@@ -1,0 +1,287 @@
+{
+  "protocol_version": 2,
+  "id": "hnae",
+  "name": "湖南汽车工程职业大学",
+  "description": "通过学校统一身份认证登录，同步学期课表、校历和作息，查询历年有效成绩。",
+  "version": "1.0.0",
+  "maintainer": "Hadwin",
+  "category": "school",
+  "fields": [
+    {
+      "key": "username",
+      "label": "学号",
+      "kind": "text",
+      "required": true,
+      "group": "账号配置"
+    },
+    {
+      "key": "password",
+      "label": "统一身份认证密码",
+      "kind": "secret",
+      "required": true,
+      "group": "账号配置"
+    },
+    {
+      "key": "baseUrl",
+      "label": "教务系统地址",
+      "kind": "url",
+      "required": true,
+      "default": "https://jw.hnae.edu.cn",
+      "group": "教务设置"
+    }
+  ],
+  "defs": {
+    "base": "regexReplace(trim(baseUrl), '/+$', '')",
+    "cas": "'https://cas.hnae.edu.cn:8003'",
+    "casForm": "fn(b) { regexFirst(b, '(?i)<form\\s+[^>]*id\\s*=\\s*[\"\\']fm1[\"\\'][^>]*>', 0) }",
+    "casField": "fn(b, k) { regexFirst(b, '(?i)<input\\s+[^>]*name\\s*=\\s*[\"\\']' + k + '[\"\\'][^>]*value\\s*=\\s*[\"\\']([^\"\\']+)[\"\\']', 1) }",
+    "termId": "currentTerm",
+    "xn": "split(termId, '-')[0]",
+    "xq": "split(termId, '-')[1]",
+    "previousTerm": "fn(t) { let a = split(t, '-'); a[1] == '1' ? a[0] + '-0' : str(int(a[0]) - 1) + '-1' }",
+    "clockPattern": "'^\\d{2}:\\d{2}$'",
+    "cleanName": "fn(s) { trim(regexReplace(s, '^\\s*\\[[^\\]]*\\]\\s*', '')) }",
+    "courseWeeks": "fn(s) {\n  let fields = regexAll(s, '\\d{1,2}(?:\\s*[,，~至-]\\s*\\d{1,2})*\\s*周\\s*[（(]?\\s*[单双]?', 0);\n  let all = flatMap(fields, fn(f) {\n    let parity = regexFirst(f, '[单双]', 0);\n    let parts = split(regexReplace(regexReplace(f, '周.*$', ''), '[，]', ','), ',');\n    flatMap(parts, fn(part) {\n      let bounds = regexAll(part, '\\d+', 0);\n      let a = int(bounds[0]);\n      let b = len(bounds) == 2 ? int(bounds[1]) : a;\n      len(bounds) > 2 ? [] : weekRanges(str(max(1, min(a, b))) + '-' + str(min(30, max(a, b))) + parity)\n    })\n  });\n  filter(range(1, 31), fn(w) { has(all, w) })\n}",
+    "periodPattern": "'([一二三四五六日天])\\s*\\[\\s*(\\d+)\\s*(?:[-~至]\\s*(\\d+))?\\s*\\]'",
+    "meetings": "fn(segment) {\n  let weeks = courseWeeks(segment);\n  let parts = regexAll(segment, periodPattern + '.*?(?=' + periodPattern + '|$)', 0);\n  len(weeks) == 0 ? [] : flatMap(parts, fn(part) {\n    let d = regexFirst(part, periodPattern, 1);\n    let first = int(regexFirst(part, periodPattern, 2));\n    let last = regexFirst(part, periodPattern, 3);\n    let end = last == '' ? first : int(last);\n    let room = trim(regexReplace(regexReplace(part, '^' + periodPattern, ''), '[（(]\\s*\\d+\\s*[)）]\\s*$', ''));\n    first < 1 || end < first || end > 20 ? [] : [{\n      day: d == '天' ? 7 : indexOf('一二三四五六日', d) + 1,\n      start: first, end: end, room: room, weeks: weeks\n    }]\n  })\n}",
+    "casPath": "fn(b) { replace(regexFirst(casForm(b), '(?i)\\saction\\s*=\\s*[\"\\'](/cas/login[^\"\\']*)[\"\\']', 1), '&amp;', '&') }"
+  },
+  "login": {
+    "attempts": 1,
+    "steps": [
+      {
+        "request": {
+          "method": "GET",
+          "url": "base + '/caslogin'",
+          "manualRedirect": true,
+          "raw": true
+        },
+        "check": "indexOf(finalUrl, cas + '/cas/login') == 0 && casPath(body) != '' && casField(body, 'lt') != '' && casField(body, 'execution') != ''",
+        "outputs": {
+          "casAction": "cas + casPath(body)",
+          "lt": "casField(body, 'lt')",
+          "execution": "casField(body, 'execution')"
+        },
+        "error": "无法读取学校统一身份认证表单"
+      },
+      {
+        "request": {
+          "method": "POST",
+          "url": "casAction",
+          "manualRedirect": true,
+          "acceptHttpError": true,
+          "raw": true,
+          "body": {
+            "username": "trim(username)",
+            "password": "aesEcbEncrypt(trim(password), 'c6dda3852e2d4be2')",
+            "authType": "'0'",
+            "lt": "lt",
+            "execution": "execution",
+            "_eventId": "'submit'",
+            "validTime": "'5'"
+          }
+        }
+      }
+    ],
+    "success": "httpStatus == 200 && (indexOf(finalUrl, base + '/frame/homes.html') == 0 || indexOf(finalUrl, base + '/frame/homes.action') == 0)",
+    "error": "统一身份认证失败，请检查学号、密码及账号状态。",
+    "sessionExpired": "indexOf(finalUrl, cas + '/cas/login') == 0 || indexOf(finalUrl, base + '/cas/login.action') == 0",
+    "stop": "regexFirst(stripTags(body), '密码\\s*错误|账号\\s*锁定|账户\\s*锁定', 0) != ''",
+    "message": "regexFirst(stripTags(body), '用户名或密码错误|密码错误|账号锁定|账户锁定', 0)"
+  },
+  "prepare": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "base + '/jw/common/showYearTerm.action'",
+        "headers": {
+          "Referer": "base + '/frame/homes.html'",
+          "Origin": "base"
+        }
+      },
+      "check": "trim(body['userCode']) != '' && regexFirst(str(body['xn']), '^\\d{4}$', 0) != '' && has(['0','1'], str(body['xqM']))",
+      "outputs": {
+        "currentTerm": "str(body['xn']) + '-' + str(body['xqM'])",
+        "xh": "str(body['userCode'])"
+      },
+      "error": "未能取得当前学期和学生信息，请重新登录。"
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "base + '/public/SchoolCalendar.show.jsp'",
+        "body": {
+          "xn": "xn",
+          "xq_m": "xq",
+          "sel_xn_xq": "termId",
+          "rad": "'1'"
+        },
+        "raw": true,
+        "charset": "gbk",
+        "headers": {
+          "Referer": "base + '/frame/homes.html'",
+          "Origin": "base"
+        }
+      },
+      "outputs": {
+        "firstDay": "regexFirst(stripTags(body), '学期开始日期\\s*[:：]\\s*(\\d{4}-\\d{2}-\\d{2})', 1)",
+        "weekCount": "let end = regexFirst(stripTags(body), '学期结束日期\\s*[:：]\\s*(\\d{4}-\\d{2}-\\d{2})', 1);\nlet grids = htmlGrids(body);\nlet last = flatMap(grids, fn(g) {\n  end == '' || g['rows'][0][1]['text'] != substring(end, 0, 7) ? [] :\n  filter(g['rows'], fn(r) {\n    regexFirst(r[0]['text'], '^\\d+$', 0) != '' &&\n    len(filter(r, fn(c, i) { i > 0 && c['text'] == str(int(takeLast(end, 2))) })) > 0\n  })\n});\nlet nums = flatMap(grids, fn(g) { map(g['rows'], fn(r) { r[0]['text'] }) });\nlen(last) > 0 ? int(last[0][0]['text']) : len(filter(range(1, 31), fn(w) { has(nums, w) }))"
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "url": "base + '/public/SchoolTimetable.show.jsp'",
+        "body": {
+          "xn": "xn",
+          "xq_m": "xq",
+          "sel_xn_xq": "termId",
+          "is_ssxq": "'0'",
+          "ssxq": "''"
+        },
+        "raw": true,
+        "charset": "gbk",
+        "headers": {
+          "Referer": "base + '/frame/homes.html'",
+          "Origin": "base"
+        }
+      },
+      "outputs": {
+        "slots": "flatMap(htmlGrids(body), fn(g) { flatMap(g['rows'], fn(r) { let times = filter(r, fn(c) { regexFirst(c['text'], clockPattern, 0) != '' }); len(times) == 2 ? [times[0]['text'] + '-' + times[1]['text']] : [] }) })"
+      }
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": "学期课表",
+      "action": "同步课表",
+      "once": true,
+      "mergeAdjacent": true,
+      "request": {
+        "method": "GET",
+        "url": "base + '/wsxk/xkjg.ckdgxsxdkchj_data10319.jsp?params=' + urlEncode(base64Encode('xn=' + xn + '&xq=' + xq + '&xh=' + xh))",
+        "raw": true,
+        "charset": "gbk",
+        "headers": {
+          "Referer": "base + '/frame/homes.html'",
+          "Origin": "base"
+        }
+      },
+      "term": "termId",
+      "startDate": "firstDay",
+      "totalWeeks": "weekCount > 0 ? weekCount : 23",
+      "maxSections": "len(slots) > 0 ? len(slots) : 12",
+      "timeSlots": "slots",
+      "fallback": {
+        "candidates": "let prev = previousTerm(termId); [{termId: prev}, {termId: previousTerm(prev)}]",
+        "maxTries": 2
+      },
+      "rows": "flatMap(htmlGrids(body), fn(g) {\n  flatMap(filter(g['rows'], fn(r) { len(r) >= 11 }), fn(r) {\n    let name = cleanName(r[2]['text']);\n    let teacher = trim(regexReplace(regexReplace(r[6]['text'], '\\[[^\\]]*\\]', ' '), '\\s+', ' '));\n    let raw = stripTags(regexReplace(r[10]['html'], '(?i)<br\\s*/?\\s*>', '；'));\n    let parts = split(regexReplace(raw, '[；;\\r\\n]+', '；'), '；');\n    name == '' ? [] : flatMap(parts, fn(part) {\n      map(meetings(trim(regexReplace(part, '\\s+', ' '))), fn(m) {\n        {name: name, teacher: teacher, room: m['room'], day: m['day'], start: m['start'], end: m['end'], weeks: m['weeks']}\n      })\n    })\n  })\n})",
+      "row": {
+        "name": "row['name']",
+        "code": "''",
+        "teacher": "row['teacher']",
+        "room": "row['room']",
+        "day": "row['day']",
+        "sections": "[row['start'], row['end']]",
+        "weeks": "row['weeks']"
+      }
+    },
+    {
+      "id": "grades",
+      "kind": "records",
+      "title": "课程成绩",
+      "action": "查询成绩",
+      "request": {
+        "url": "base + '/student/xscj.stuckcj_data.jsp'",
+        "method": "POST",
+        "headers": {
+          "Referer": "base + '/frame/homes.html'",
+          "Origin": "base"
+        },
+        "body": {
+          "sjxz": "'sjxz1'",
+          "ysyx": "'yxcj'",
+          "zx": "'1'",
+          "fx": "'1'",
+          "wz": "'0'",
+          "xn": "''",
+          "xn1": "''",
+          "xq": "''",
+          "ysyxS": "'on'",
+          "sjxzS": "'on'",
+          "zxC": "'on'",
+          "fxC": "'on'",
+          "menucode_current": "'S40303'"
+        },
+        "raw": true,
+        "charset": "gbk"
+      },
+      "rows": "let tables = htmlGrids(body);\nflatMap(tables, fn(g, i) {\n  let term = regexFirst(g['rows'][0][0]['text'], '学年学期\\s*[:：]\\s*(.+)', 1);\n  term == '' || i + 1 >= len(tables) ? [] : map(filter(tables[i + 1]['rows'], fn(r) {\n    len(r) == 13 && regexFirst(r[0]['text'], '^\\d+$', 0) != '' && r[1]['text'] != ''\n  }), fn(r) { {term: trim(term), cells: map(r, fn(c) { c['text'] })} })\n})",
+      "rowTitle": "cleanName(row['cells'][1])",
+      "columns": [
+        {
+          "label": "学期",
+          "expr": "row['term']",
+          "key": "term"
+        },
+        {
+          "label": "成绩",
+          "expr": "row['cells'][8]",
+          "key": "score"
+        },
+        {
+          "label": "学分",
+          "expr": "row['cells'][2]",
+          "key": "credits"
+        },
+        {
+          "label": "课程性质",
+          "expr": "let parts = split(row['cells'][4], '/'); trim(parts[len(parts) - 1])",
+          "key": "type"
+        },
+        {
+          "label": "课程类别",
+          "expr": "trim(split(row['cells'][4], '/')[0])",
+          "key": "category"
+        },
+        {
+          "label": "修读性质",
+          "expr": "row['cells'][5]"
+        },
+        {
+          "label": "总学时",
+          "expr": "row['cells'][3]"
+        },
+        {
+          "label": "考核方式",
+          "expr": "row['cells'][6]"
+        },
+        {
+          "label": "取得方式",
+          "expr": "row['cells'][7]"
+        },
+        {
+          "label": "获得学分",
+          "expr": "row['cells'][9]"
+        },
+        {
+          "label": "绩点",
+          "expr": "row['cells'][10]"
+        },
+        {
+          "label": "学分绩点",
+          "expr": "row['cells'][11]"
+        },
+        {
+          "label": "备注",
+          "expr": "row['cells'][12]"
+        }
+      ],
+      "check": "regexFirst(stripTags(body), '学年学期\\s*[:：]', 0) != '' && regexFirst(stripTags(body), '学分\\s*总学时', 0) != ''",
+      "error": "未读到有效成绩表，请确认教务系统已开放查询。"
+    }
+  ]
+}

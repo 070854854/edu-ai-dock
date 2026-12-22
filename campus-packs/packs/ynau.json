@@ -2,14 +2,14 @@
   "protocol_version": 2,
   "id": "ynau",
   "name": "云南农业大学教务",
-  "description": "云南农业大学强智教务：统一身份认证登录后导入 Cookie，自动推断当前学年学期，支持学期课表与考试安排；成绩功能当前未开放。",
-  "version": "1.0.0",
+  "description": "云南农业大学强智教务：统一身份认证登录后，请在教务首页导入 Cookie，自动推断当前学年学期，支持学期课表与考试安排；成绩功能当前未开放。",
+  "version": "1.0.1",
   "maintainer": "HaoZai000",
   "category": "school",
   "fields": [
     {
       "key": "cookie",
-      "label": "登录后的 Cookie",
+      "label": "登录后的 Cookie（请在教务首页导入）",
       "kind": "secret",
       "required": true,
       "default": "",
@@ -51,7 +51,7 @@
         "acceptHttpError": true
       },
       "check": "regexFirst(body, '(?i)id\\\\s*=\\\\s*[\"\\']timetable[\"\\']', 0) != '' && contains(body, 'xnxq01id')",
-      "error": "教务课表页面加载失败：Cookie 可能已过期，请重新登录云南农业大学教务系统后重新导入",
+      "error": "教务课表页面加载失败：Cookie 可能缺少 /jsxsd 会话，请重新登录并在教务首页导入 Cookie",
       "outputs": [
         [
           "termOptions",
@@ -73,7 +73,8 @@
           "calendarStartDate",
           "parseCalendarStartDate(body)"
         ]
-      ]
+      ],
+      "message": "httpStatus == 200 && contains(body, '用户登录') ? '教务会话 Cookie 缺失或过期：请在教务首页重新导入包含 JSESSIONID 的 Cookie' : '教务课表页面加载失败（HTTP ' + str(httpStatus) + '），请重新登录后重试'"
     }
   ],
   "sessionTtlMinutes": 30,

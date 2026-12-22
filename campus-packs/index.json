@@ -417,6 +417,25 @@
         }
       ],
       "path": "packs/hbue.json"
+    },
+    {
+      "id": "hnae",
+      "name": "湖南汽车工程职业大学",
+      "description": "通过学校统一身份认证登录，同步学期课表、校历和作息，查询历年有效成绩。",
+      "version": "1.0.0",
+      "maintainer": "Hadwin",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "课程成绩"
+        }
+      ],
+      "path": "packs/hnae.json"
     }
   ]
 }

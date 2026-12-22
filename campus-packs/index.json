@@ -534,7 +534,7 @@
       "name": "云南农业大学教务",
       "description": "云南农业大学强智教务：统一身份认证登录后，请在教务首页导入 Cookie，自动推断当前学年学期，支持学期课表与考试安排；成绩功能当前未开放。",
       "version": "1.0.1",
-      "maintainer": "HaoZai000",
+      "maintainer": "funguygc",
       "category": "school",
       "capabilities": [
         {

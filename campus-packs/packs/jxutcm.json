@@ -160,7 +160,7 @@
       "outputs": [
         [
           "pageTerm",
-          "regexFirst(body, \"<option value='([0-9]{6})' selected>\", 1)"
+          "let opts = filter(regexAll(body, '(?i)<option[^>]*>', 0), fn(o) { contains(o, 'selected') }); len(opts) > 0 ? regexFirst(opts[0], '(?i)value\\s*=\\s*[\"\\']([0-9]{6})[\"\\']', 1) : ''"
         ]
       ]
     },
@@ -254,7 +254,7 @@
         "weeks": "weekRanges(pick(row, ['zc']))"
       },
       "fallback": {
-        "candidates": "[{'fallbackTerm': '202602'}, {'fallbackTerm': '202601'}, {'fallbackTerm': '202502'}]",
+        "candidates": "let base = trim(str(effectiveTerm)); let y = int(substring(base, 0, 4)); let s = substring(base, 4, 6); let prev = s == '01' ? str(y - 1) + '02' : str(y) + '01'; let prev2 = s == '01' ? str(y - 1) + '01' : str(y - 1) + '02'; let next = s == '01' ? str(y) + '02' : str(y + 1) + '01'; [{'fallbackTerm': prev}, {'fallbackTerm': prev2}, {'fallbackTerm': next}]",
         "maxTries": 3
       }
     },
@@ -335,7 +335,7 @@
       ],
       "pagination": {
         "size": 200,
-        "total": "int(body['total'])",
+        "total": "let t = body['total']; t == null ? 0 : int(t)",
         "maxPages": 10
       }
     },
@@ -381,7 +381,7 @@
       "columns": [
         {
           "label": "时间",
-          "expr": "let d = trim(str(pick(row, ['ksrq']))); let t = trim(str(pick(row, ['kssj']))); let s = substring(t, 0, 5); let e = substring(t, 10, 15); len(d) > 0 && len(s) > 0 ? trim(d + ' ' + s + '-' + e) : '暂未安排'",
+          "expr": "let d = trim(str(pick(row, ['ksrq']))); let t = trim(str(pick(row, ['kssj']))); let s = regexFirst(t, '([0-9]{1,2}:[0-9]{2})', 1); let e = regexFirst(t, '[-~—至]([0-9]{1,2}:[0-9]{2})', 1); len(d) > 0 && len(s) > 0 ? trim(d + ' ' + s + (len(e) > 0 ? '-' + e : '')) : '暂未安排'",
           "key": "time"
         },
         {
@@ -407,7 +407,7 @@
       ],
       "pagination": {
         "size": 200,
-        "total": "len(body['rows'])",
+        "total": "let t = body['total']; t == null ? len(body['rows']) : int(t)",
         "maxPages": 10
       }
     }

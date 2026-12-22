@@ -459,6 +459,29 @@
         }
       ],
       "path": "packs/sdua.json"
+    },
+    {
+      "id": "jxutcm",
+      "name": "江西中医药大学教务",
+      "description": "江西中医药大学乘方教务：统一身份认证自动登录，支持学期课表同步、全学期成绩查询与考试安排查询。",
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "成绩查询"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        }
+      ],
+      "path": "packs/jxutcm.json"
     }
   ]
 }

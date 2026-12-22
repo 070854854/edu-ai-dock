@@ -547,6 +547,33 @@
         }
       ],
       "path": "packs/ynau.json"
+    },
+    {
+      "id": "fjpit",
+      "name": "福建信息职业技术学院教务",
+      "description": "福建信息职业技术学院（福信智慧教务）：本地保存学号与密码自动登录，支持学期课表同步（含校历与作息时间）、全学期成绩查询、考试安排与培养方案学分查询。",
+      "version": "1.0.0",
+      "maintainer": "Panda35064",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "成绩查询"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        },
+        {
+          "id": "credits",
+          "title": "学分查询"
+        }
+      ],
+      "path": "packs/fjpit.json"
     }
   ]
 }

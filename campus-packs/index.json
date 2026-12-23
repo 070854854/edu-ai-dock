@@ -574,6 +574,29 @@
         }
       ],
       "path": "packs/fjpit.json"
+    },
+    {
+      "id": "hlju",
+      "name": "黑龙江大学本科教务",
+      "description": "登录黑龙江大学本科教务后，同步整学期课表、查询跨学期成绩和当前学期考试，并按成绩汇总学分。",
+      "version": "1.0.2",
+      "maintainer": "LacYor",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "成绩查询"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        }
+      ],
+      "path": "packs/hlju.json"
     }
   ]
 }

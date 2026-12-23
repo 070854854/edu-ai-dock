@@ -3,7 +3,7 @@
   "id": "zfsoft",
   "name": "正方教务（jwglxt 网页版）",
   "description": "正方新版教务（jwglxt）通用适配：登录教务网页后复制完整 Cookie 填入，自动推断当前学年学期并按校历同步课表，查询全学期成绩与考试安排。",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "maintainer": "NexioSchedule",
   "category": "tool",
   "fields": [
@@ -39,13 +39,14 @@
     "xqmValue": "termNo",
     "termName": "xnmValue + '-' + xqmValue",
     "selectOptions": "fn(html, id) { let block = regexFirst(html, \"<select[^>]*id\\\\s*=\\\\s*[\\\"']\" + id + \"[\\\"'][\\\\s\\\\S]*?</select>\", 0); filter(map(regexAll(block, \"<option[^>]*value\\\\s*=\\\\s*[\\\"']?([^\\\"'>\\\\s]*)[\\\"']?\", 1), fn(v) { trim(v) }), fn(v) { len(v) > 0 }) }",
-    "fallbackTerms": "flatMap(xqmOptions, fn(q) { trim(str(q)) == xqmValue ? [] : [{'xnmValue': year, 'xqmValue': trim(str(q))}] })"
+    "fallbackTerms": "flatMap(xqmOptions, fn(q) { trim(str(q)) == xqmValue ? [] : [{'xnmValue': year, 'xqmValue': trim(str(q))}] })",
+    "jwBase": "let u = trim(baseUrl); let i = indexOf(u, '/jwglxt'); let v = i > 0 ? substring(u, 0, i + 7) : regexReplace(u, '/+$', '') + '/jwglxt'; v"
   },
   "prepare": [
     {
       "request": {
         "method": "GET",
-        "url": "trim(baseUrl) + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'",
+        "url": "jwBase + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'",
         "headers": {
           "Cookie": "trim(cookie)"
         },
@@ -63,12 +64,12 @@
     {
       "request": {
         "method": "POST",
-        "url": "trim(baseUrl) + '/kbcx/xskbcxZccx_cxZcByXnxq.html?gnmkdm=N2154'",
+        "url": "jwBase + '/kbcx/xskbcxZccx_cxZcByXnxq.html?gnmkdm=N2154'",
         "headers": {
           "Cookie": "trim(cookie)",
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'",
-          "Referer": "trim(baseUrl) + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'"
+          "Referer": "jwBase + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'"
         },
         "body": [
           [
@@ -103,12 +104,12 @@
       "action": "同步学期课表",
       "request": {
         "method": "POST",
-        "url": "trim(baseUrl) + '/kbcx/xskbcx_cxXsgrkb.html?gnmkdm=N2151&su=' + xh",
+        "url": "jwBase + '/kbcx/xskbcx_cxXsgrkb.html?gnmkdm=N2151&su=' + xh",
         "headers": {
           "Cookie": "trim(cookie)",
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'",
-          "Referer": "trim(baseUrl) + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'"
+          "Referer": "jwBase + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'"
         },
         "body": [
           [
@@ -160,12 +161,12 @@
       "action": "查询成绩",
       "request": {
         "method": "POST",
-        "url": "trim(baseUrl) + '/cjcx/cjcx_cxDgXscj.html?doType=query&gnmkdm=N305005'",
+        "url": "jwBase + '/cjcx/cjcx_cxDgXscj.html?doType=query&gnmkdm=N305005'",
         "headers": {
           "Cookie": "trim(cookie)",
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'",
-          "Referer": "trim(baseUrl) + '/cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005'"
+          "Referer": "jwBase + '/cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005'"
         },
         "body": [
           [
@@ -241,12 +242,12 @@
       "action": "查询考试安排",
       "request": {
         "method": "POST",
-        "url": "trim(baseUrl) + '/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105'",
+        "url": "jwBase + '/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105'",
         "headers": {
           "Cookie": "trim(cookie)",
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'",
-          "Referer": "trim(baseUrl) + '/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105'"
+          "Referer": "jwBase + '/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105'"
         },
         "body": [
           [

@@ -3,7 +3,7 @@
   "id": "gzjd",
   "name": "贵州机电职业技术学院教务（正方 V9）",
   "description": "贵州机电职业技术学院正方 V9 教务：自动登录学号密码，自动推断当前学年学期并按校历同步课表，查询成绩与考试安排。",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "maintainer": "NexioSchedule",
   "category": "school",
   "fields": [
@@ -40,13 +40,14 @@
     "termName": "xnmValue + '-' + xqmValue",
     "selectOptions": "fn(html, id) { let block = regexFirst(html, \"<select[^>]*id\\\\s*=\\\\s*[\\\"']\" + id + \"[\\\"'][\\\\s\\\\S]*?</select>\", 0); filter(map(regexAll(block, \"<option[^>]*value\\\\s*=\\\\s*[\\\"']?([^\\\"'>\\\\s]*)[\\\"']?\", 1), fn(v) { trim(v) }), fn(v) { len(v) > 0 }) }",
     "fallbackTerms": "flatMap(xqmOptions, fn(q) { trim(str(q)) == xqmValue ? [] : [{'xnmValue': year, 'xqmValue': trim(str(q))}] })",
-    "jwLoginUrl": "trim(baseUrl) + '/xtgl/login_slogin.html'"
+    "jwLoginUrl": "jwBase + '/xtgl/login_slogin.html'",
+    "jwBase": "let u = trim(baseUrl); let i = indexOf(u, '/jwglxt'); let v = i > 0 ? substring(u, 0, i + 7) : regexReplace(u, '/+$', '') + '/jwglxt'; v"
   },
   "prepare": [
     {
       "request": {
         "method": "GET",
-        "url": "trim(baseUrl) + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'",
+        "url": "jwBase + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'",
         "headers": {},
         "raw": true
       },
@@ -62,11 +63,11 @@
     {
       "request": {
         "method": "POST",
-        "url": "trim(baseUrl) + '/kbcx/xskbcxZccx_cxZcByXnxq.html?gnmkdm=N2154'",
+        "url": "jwBase + '/kbcx/xskbcxZccx_cxZcByXnxq.html?gnmkdm=N2154'",
         "headers": {
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'",
-          "Referer": "trim(baseUrl) + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'"
+          "Referer": "jwBase + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'"
         },
         "body": [
           [
@@ -101,11 +102,11 @@
       "action": "同步学期课表",
       "request": {
         "method": "POST",
-        "url": "trim(baseUrl) + '/kbcx/xskbcx_cxXsgrkb.html?gnmkdm=N2151&su=' + trim(username)",
+        "url": "jwBase + '/kbcx/xskbcx_cxXsgrkb.html?gnmkdm=N2151&su=' + trim(username)",
         "headers": {
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'",
-          "Referer": "trim(baseUrl) + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'"
+          "Referer": "jwBase + '/kbcx/xskbcx_cxXskbcxIndex.html?gnmkdm=N2151'"
         },
         "body": [
           [
@@ -157,11 +158,11 @@
       "action": "查询成绩",
       "request": {
         "method": "POST",
-        "url": "trim(baseUrl) + '/cjcx/cjcx_cxDgXscj.html?doType=query&gnmkdm=N305005'",
+        "url": "jwBase + '/cjcx/cjcx_cxDgXscj.html?doType=query&gnmkdm=N305005'",
         "headers": {
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'",
-          "Referer": "trim(baseUrl) + '/cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005'"
+          "Referer": "jwBase + '/cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005'"
         },
         "body": [
           [
@@ -237,11 +238,11 @@
       "action": "查询考试安排",
       "request": {
         "method": "POST",
-        "url": "trim(baseUrl) + '/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105'",
+        "url": "jwBase + '/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105'",
         "headers": {
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'",
-          "Referer": "trim(baseUrl) + '/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105'"
+          "Referer": "jwBase + '/kwgl/kscx_cxXsksxxIndex.html?doType=query&gnmkdm=N358105'"
         },
         "body": [
           [
@@ -339,7 +340,7 @@
       {
         "request": {
           "method": "GET",
-          "url": "trim(baseUrl) + '/xtgl/login_getPublicKey.html?time=' + randomString('0123456789', 13)",
+          "url": "jwBase + '/xtgl/login_getPublicKey.html?time=' + randomString('0123456789', 13)",
           "headers": {
             "Accept": "'application/json, text/javascript, */*; q=0.01'",
             "X-Requested-With": "'XMLHttpRequest'",
@@ -369,7 +370,7 @@
           "acceptHttpError": true,
           "headers": {
             "Accept": "'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'",
-            "Origin": "trim(baseUrl)",
+            "Origin": "jwBase",
             "Referer": "jwLoginUrl"
           },
           "vars": [

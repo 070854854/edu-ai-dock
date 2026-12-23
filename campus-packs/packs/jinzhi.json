@@ -2,7 +2,7 @@
   "protocol_version": 2,
   "id": "jinzhi",
   "name": "金智新教务（neweas）",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "maintainer": "NexioSchedule",
   "category": "tool",
   "description": "金智新教务（neweas）适配：登录教务网页后复制请求头中的 X-Token 填入，可同步课表、查询成绩与考试安排。",
@@ -38,7 +38,13 @@
         "headers": {
           "Content-Type": "'application/json'",
           "X-Token": "trim(token)"
-        }
+        },
+        "body": [
+          [
+            "_",
+            "'1'"
+          ]
+        ]
       },
       "check": "body['data'] != null && str(body['data']['studentId']) != ''",
       "message": "str(body['msg'])",
@@ -62,7 +68,13 @@
         "headers": {
           "Content-Type": "'application/json'",
           "X-Token": "trim(token)"
-        }
+        },
+        "body": [
+          [
+            "_",
+            "'1'"
+          ]
+        ]
       },
       "outputs": [
         [

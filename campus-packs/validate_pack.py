@@ -14,7 +14,9 @@
 """
 import base64
 import json
+import math
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -55,6 +57,35 @@ def html_fragment_literals(expr):
 
 def is_nonempty_str(v):
     return isinstance(v, str) and v.strip() != ""
+
+
+def json_file_hygiene(path: Path):
+    """仓库文件统一为 UTF-8 无 BOM、LF 换行、末尾带换行。"""
+    problems = []
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return problems
+    if raw.startswith(b"\xef\xbb\xbf"):
+        problems.append("文件包含 UTF-8 BOM")
+    if b"\r\n" in raw:
+        problems.append("文件使用 CRLF 换行，请统一为 LF")
+    if raw and not raw.endswith(b"\n"):
+        problems.append("文件末尾缺少换行")
+    return problems
+
+
+def weights_nonfinite(data, dtype):
+    """检查解码后的权重是否含 NaN/Inf，返回错误信息或 None。"""
+    fmt = "<e" if dtype == "float16" else "<f"
+    size = 2 if dtype == "float16" else 4
+    try:
+        for (v,) in struct.iter_unpack(fmt, data[: len(data) // size * size]):
+            if not math.isfinite(v):
+                return True
+    except Exception:
+        return False
+    return False
 
 
 def _collect_declared_names(node, outputs, vars_):
@@ -247,6 +278,12 @@ class Checker:
         method = str(req.get("method", "GET")).strip().upper() or "GET"
         if method not in METHODS:
             self.err(f"{where}.request.method 不支持：{method}")
+        if method in ("POST", "PUT", "DELETE"):
+            body = req.get("body")
+            has_body = (isinstance(body, dict) and len(body) > 0) or (isinstance(body, list) and len(body) > 0)
+            has_body_json = is_nonempty_str(req.get("bodyJson"))
+            if not has_body and not has_body_json:
+                self.err(f"{where}.request 是 {method} 但缺少非空 body/bodyJson：客户端 OkHttp 会报 method {method} must have a request body")
         for k in ("raw", "binary", "manualRedirect", "acceptHttpError"):
             if k in req and not isinstance(req[k], bool):
                 self.err(f"{where}.request.{k} 必须是 true/false")
@@ -617,6 +654,8 @@ class Checker:
         actual = len(data) // element_size
         if actual != expected_floats:
             self.err(f"{where}.weights_base64 权重数量不匹配：期望 {expected_floats}，实际 {actual}")
+        if weights_nonfinite(data, "float16" if dtype == "float16" else "float32"):
+            self.err(f"{where}.weights_base64 包含 NaN/Inf")
 
     def check_linear_captcha_model(self, where, m, weights_dtype):
         raw = m.get("weights_base64")
@@ -645,6 +684,8 @@ class Checker:
             self.err(f"{where}.weights_base64 权重数量 {total} 不是 alphabet 长度 {len(alphabet)} 的整数倍")
         elif total // len(alphabet) < 2:
             self.err(f"{where}.weights_base64 权重过少（每类至少 2 个权重）")
+        if weights_nonfinite(data, "float16" if weights_dtype == "float16" else "float32"):
+            self.err(f"{where}.weights_base64 包含 NaN/Inf")
 
     def check_captcha_references(self):
         models = set(self.captcha_names)
@@ -689,6 +730,8 @@ class Checker:
                 self.err(f"包文件大小 {size} 字节超过客户端 MAX_DOWNLOAD_BYTES（1MB），会导致无法下载；请压缩或拆分大模型权重（如 weights_dtype: float16）")
         except OSError:
             pass
+        for problem in json_file_hygiene(self.path):
+            self.err(problem)
         pv = d.get("protocol_version", 2)
         if not isinstance(pv, int) or pv != 2:
             self.err(f"protocol_version 必须为 2（当前 {pv!r}）")
@@ -876,6 +919,8 @@ class Checker:
 
 
 def check_index(path: Path, pack_dir: Path, errors, warnings):
+    for problem in json_file_hygiene(path):
+        errors.append(f"{path}: {problem}")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except Exception as e:

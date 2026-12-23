@@ -3,7 +3,7 @@
   "id": "hlju",
   "name": "黑龙江大学本科教务",
   "description": "登录黑龙江大学本科教务后，同步整学期课表、查询跨学期成绩和当前学期考试，并按成绩汇总学分。",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "maintainer": "LacYor",
   "category": "school",
   "fields": [
@@ -24,7 +24,7 @@
   "defs": {
     "origin": "regexReplace(trim(baseUrl), '/+$', '')",
     "termList": "fn(data) { largestRows(data) }",
-    "currentTerm": "fn(data) { filter(termList(data), fn(t) { str(t['SFDQXQ']) == '1' })[0] }",
+    "currentTerm": "fn(data) { filter(termList(data), fn(t) { str(t['SFDQXQ']) == '1' && len(trim(str(t['XN']))) > 0 && len(trim(str(t['XQ']))) > 0 })[0] }",
     "lines": "fn(row) { filter(map(split(str(row['SKSJ']), '\\n'), fn(line) { trim(line) }), fn(line) { len(line) > 0 }) }",
     "weekText": "fn(line) { regexFirst(line, '\\\\[([^\\\\]\\\\r\\\\n]*周[^\\\\]\\\\r\\\\n]*)\\\\]', 1) }",
     "courseWeeks": "fn(row) { let tail = join(map(filter(range(0, len(lines(row))), fn(i) { i >= 2 }), fn(i) { lines(row)[i] }), '\\n'); weekRanges(regexReplace(weekText(tail), '\\\\s|周', '')) }",
@@ -44,7 +44,7 @@
         "method": "POST",
         "url": "origin + '/component/queryxnxqdata'",
         "headers": {
-          "Cookie": "cookie",
+          "Cookie": "trim(cookie)",
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'"
         },
@@ -84,7 +84,7 @@
         "method": "POST",
         "url": "origin + '/xszykb/queryxszykbzong'",
         "headers": {
-          "Cookie": "cookie",
+          "Cookie": "trim(cookie)",
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'"
         },
@@ -127,16 +127,16 @@
         "method": "POST",
         "url": "origin + '/cjgl/grcjcx/grcjcx'",
         "headers": {
-          "Cookie": "cookie",
+          "Cookie": "trim(cookie)",
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'"
         },
         "contentType": "application/json",
-        "bodyJson": "{xn: null, xq: null, kcmc: null, cxbj: '-1', pylx: '1', current: 1, pageSize: 500, sffx: null}"
+        "bodyJson": "{xn: null, xq: null, kcmc: null, cxbj: '-1', pylx: '1', current: page, pageSize: pageSize, sffx: null}"
       },
-      "check": "int(body['code']) == 200 && body['content']['total'] != null && int(body['content']['total']) == len(gradeRows(body))",
+      "check": "str(pick(body, ['code'])) == '200' && body['content'] != null",
       "error": "未取得完整成绩，请重新登录教务系统后再试",
-      "rows": "let rows = gradeRows(body);\nlet indices = range(0, len(rows));\nlet newest = map(indices, fn(i) { len(rows) - 1 - i });\nlet chosen = toMap(flatMap([false, true], fn(passed) {\n  map(filter(newest, fn(i) { gradePassed(rows[i]) == passed }), fn(i) { [gradeKey(rows, i), i] })\n}));\nmap(filter(indices, fn(i) { chosen[gradeKey(rows, i)] == i }), fn(i) { rows[i] })",
+      "rows": "let rows = gradeRows(body);\nlet indices = range(0, len(rows));\nlet chosen = toMap(flatMap([false, true], fn(passed) {\n  map(filter(indices, fn(i) { gradePassed(rows[i]) == passed }), fn(i) { [gradeKey(rows, i), i] })\n}));\nmap(filter(indices, fn(i) { chosen[gradeKey(rows, i)] == i }), fn(i) { rows[i] })",
       "rowTitle": "str(row['kcmc'])",
       "columns": [
         {
@@ -168,7 +168,12 @@
           "label": "考试性质",
           "expr": "str(row['bkcx'])"
         }
-      ]
+      ],
+      "pagination": {
+        "size": 500,
+        "total": "let t = body['content']['total']; t == null ? 0 : int(t)",
+        "maxPages": 20
+      }
     },
     {
       "id": "exams",
@@ -180,7 +185,7 @@
         "url": "origin + '/kscxtj/queryXsksByxhListByHd'",
         "contentType": "application/x-www-form-urlencoded; charset=UTF-8",
         "headers": {
-          "Cookie": "cookie",
+          "Cookie": "trim(cookie)",
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json, text/javascript, */*; q=0.01'"
         },

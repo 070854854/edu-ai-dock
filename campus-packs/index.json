@@ -533,7 +533,7 @@
       "id": "hnkjzy",
       "name": "湖南科技职业学院",
       "description": "湖南科技职业学院教务一体化（强智 jsxsd）适配：学号 + 密码自动登录（内置验证码识别），同步学期课表、查询课程成绩与考试安排。",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "maintainer": "KKK1002",
       "category": "school",
       "capabilities": [

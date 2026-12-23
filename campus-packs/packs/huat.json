@@ -395,7 +395,7 @@
       "columns": [
         {
           "label": "时间",
-          "expr": "let d = trim(str(pick(row, ['examDate']))); let t = replace(trim(str(pick(row, ['timeExplain']))), '：', ':'); let pat = '([0-9]{1,2}):([0-9]{2})[ ]*[-~～—–至到][ ]*([0-9]{1,2}):([0-9]{2})'; let r = regexFirst(t, pat, 0); let pm = contains(t, '下午') || contains(t, '晚上') || contains(t, '中午') || contains(t, '傍晚'); let h1 = len(r) > 0 ? int(regexFirst(t, pat, 1)) : 0; let b1 = len(r) > 0 ? int(regexFirst(t, pat, 2)) : 0; let h2 = len(r) > 0 ? int(regexFirst(t, pat, 3)) : 0; let b2 = len(r) > 0 ? int(regexFirst(t, pat, 4)) : 0; let a1 = (pm && h1 < 12) ? h1 + 12 : h1; let a2 = (pm && h2 < 12) ? h2 + 12 : h2; let rng = padStart(str(a1), 2, '0') + ':' + padStart(str(b1), 2, '0') + '-' + padStart(str(a2), 2, '0') + ':' + padStart(str(b2), 2, '0'); let tail = len(r) > 0 ? substring(t, indexOf(t, r) + len(r)) : ''; let p2 = '([0-9]{1,2}):([0-9]{2})'; let oneRaw = regexFirst(t, p2, 0); let s1 = len(oneRaw) > 0 ? int(regexFirst(t, p2, 1)) : 0; let m1 = len(oneRaw) > 0 ? int(regexFirst(t, p2, 2)) : 0; let sh = (pm && s1 < 12) ? s1 + 12 : s1; let one = padStart(str(sh), 2, '0') + ':' + padStart(str(m1), 2, '0'); let tm = len(r) > 0 ? rng + tail : (len(oneRaw) > 0 ? one : t); (len(d) > 0 || len(tm) > 0) ? trim(d + ' ' + tm) : '暂未安排'",
+          "expr": "let d = trim(str(pick(row, ['examDate']))); let t = normalizeExamTime(pick(row, ['timeExplain'])); (len(d) > 0 || len(t) > 0) ? trim(d + ' ' + t) : '暂未安排'",
           "key": "time"
         },
         {
@@ -425,5 +425,10 @@
       "message": "str(pick(body, ['msg']))",
       "error": "查询考试安排失败，请稍后重试"
     }
-  ]
+  ],
+  "defs": {
+    "addPeriod": "fn(prefix, h) { let p = str(prefix); let hs = trim(str(h)); let v = len(hs) > 0 ? int(hs) : 0; (contains(p, '下午') || contains(p, '晚上') || contains(p, '中午') || contains(p, '傍晚')) && v < 12 ? v + 12 : v }",
+    "fmtHm": "fn(h, m) { padStart(str(h), 2, '0') + ':' + padStart(str(m), 2, '0') }",
+    "normalizeExamTime": "fn(raw) {\n  let t0 = trim(str(raw));\n  let t = replace(t0, '：', ':');\n  let parts = split(t, ',');\n  let main = parts[0];\n  let tail = len(parts) > 1 ? substring(t, len(main)) : '';\n  let pat = '((?:上午|下午|晚上|中午|傍晚)?)\\s*([0-9]{1,2}):([0-9]{2})\\s*[-~～—–－至到]\\s*((?:上午|下午|晚上|中午|傍晚)?)\\s*([0-9]{1,2}):([0-9]{2})';\n  let r = regexFirst(main, pat, 0);\n  let p1 = regexFirst(main, pat, 1);\n  let h1a = regexFirst(main, pat, 2);\n  let m1a = regexFirst(main, pat, 3);\n  let p2 = regexFirst(main, pat, 4);\n  let h2a = regexFirst(main, pat, 5);\n  let m2a = regexFirst(main, pat, 6);\n  let singlePat = '((?:上午|下午|晚上|中午|傍晚)?)\\s*([0-9]{1,2}):([0-9]{2})';\n  let s = regexFirst(main, singlePat, 0);\n  let sp = regexFirst(main, singlePat, 1);\n  let sh = regexFirst(main, singlePat, 2);\n  let sm = regexFirst(main, singlePat, 3);\n  let a1 = len(r) > 0 ? addPeriod(p1, h1a) : 0;\n  let eBase = len(r) > 0 ? addPeriod(p2, h2a) : 0;\n  let p1pm = contains(p1, '下午') || contains(p1, '晚上') || contains(p1, '中午') || contains(p1, '傍晚');\n  let endRaw = len(p2) == 0 && p1pm && int(h2a) < 12 ? int(h2a) + 12 : eBase;\n  let a2 = len(r) > 0 ? (len(p2) == 0 && endRaw < a1 ? endRaw + 12 : endRaw) : 0;\n  let pre = len(r) > 0 ? substring(main, 0, indexOf(main, r)) : (len(s) > 0 ? substring(main, 0, indexOf(main, s)) : '');\n  let rng = len(r) > 0 ? pre + fmtHm(a1, m1a) + '-' + fmtHm(a2, m2a) + tail : '';\n  let one = len(r) > 0 ? '' : (len(s) > 0 ? pre + fmtHm(addPeriod(sp, sh), sm) + tail : t);\n  len(r) > 0 ? rng : one\n}"
+  }
 }

@@ -1,0 +1,252 @@
+{
+  "protocol_version": 2,
+  "id": "hlju",
+  "name": "黑龙江大学本科教务",
+  "description": "登录黑龙江大学本科教务后，同步整学期课表、查询跨学期成绩和当前学期考试，并按成绩汇总学分。",
+  "version": "1.0.2",
+  "maintainer": "LacYor",
+  "category": "school",
+  "fields": [
+    {
+      "key": "baseUrl",
+      "label": "教务地址",
+      "kind": "url",
+      "required": true,
+      "default": "http://xsxk.hlju.edu.cn"
+    },
+    {
+      "key": "cookie",
+      "label": "教务登录 Cookie",
+      "kind": "secret",
+      "required": true
+    }
+  ],
+  "defs": {
+    "origin": "regexReplace(trim(baseUrl), '/+$', '')",
+    "termList": "fn(data) { largestRows(data) }",
+    "currentTerm": "fn(data) { filter(termList(data), fn(t) { str(t['SFDQXQ']) == '1' })[0] }",
+    "lines": "fn(row) { filter(map(split(str(row['SKSJ']), '\\n'), fn(line) { trim(line) }), fn(line) { len(line) > 0 }) }",
+    "weekText": "fn(line) { regexFirst(line, '\\\\[([^\\\\]\\\\r\\\\n]*周[^\\\\]\\\\r\\\\n]*)\\\\]', 1) }",
+    "courseWeeks": "fn(row) { let tail = join(map(filter(range(0, len(lines(row))), fn(i) { i >= 2 }), fn(i) { lines(row)[i] }), '\\n'); weekRanges(regexReplace(weekText(tail), '\\\\s|周', '')) }",
+    "place": "fn(row) {\n  let tail = join(map(filter(range(0, len(lines(row))), fn(i) { i >= 2 }), fn(i) { lines(row)[i] }), '\\n');\n  let inline = regexFirst(tail, '\\\\[[^\\\\]\\\\r\\\\n]*周[^\\\\]\\\\r\\\\n]*\\\\][^\\\\S\\\\r\\\\n]*\\\\[([^\\\\r\\\\n]+)\\\\]', 1);\n  let separate = filter(map(map(filter(range(0, len(lines(row))), fn(i) { i >= 2 }), fn(i) { lines(row)[i] }), fn(line) { regexFirst(line, '^\\\\[(.+)\\\\]$', 1) }), fn(room) { len(room) > 0 && !contains(room, '周') });\n  len(inline) > 0 ? inline : (len(separate) > 0 ? separate[0] : '待定')\n}",
+    "dayOf": "fn(row) { let value = regexFirst(str(row['KEY']), 'xq([1-7])_', 1); len(value) > 0 ? int(value) : 0 }",
+    "courseYear": "null",
+    "courseTerm": "null",
+    "sectionNumber": "fn(value) { let number = regexFirst(trim(str(value)), '^(\\\\d+)$', 1); len(number) > 0 ? int(number) : 0 }",
+    "gradeScore": "fn(row) { str(pick(row, ['zzzscj', 'zzcj'])) }",
+    "gradePassed": "fn(row) {\n  let score = gradeScore(row);\n  let number = regexFirst(score, '^(\\\\d+)(?:\\\\.\\\\d+)?$', 1);\n  len(number) > 0 ? int(number) >= 60 : has(['优秀','优','良好','良','中等','中','及格','合格','通过'], score)\n}",
+    "gradeRows": "fn(response) { response['content']['list'] == null ? [] : response['content']['list'] }",
+    "gradeKey": "fn(rows, i) { let code = trim(str(rows[i]['kcdm'])); len(code) > 0 ? 'course:' + code : 'row:' + str(i) }"
+  },
+  "prepare": [
+    {
+      "request": {
+        "method": "POST",
+        "url": "origin + '/component/queryxnxqdata'",
+        "headers": {
+          "Cookie": "cookie",
+          "X-Requested-With": "'XMLHttpRequest'",
+          "Accept": "'application/json, text/javascript, */*; q=0.01'"
+        },
+        "contentType": "application/x-www-form-urlencoded",
+        "body": [
+          [
+            "_",
+            "'0'"
+          ]
+        ]
+      },
+      "check": "len(filter(termList(body), fn(t) { str(t['SFDQXQ']) == '1' && len(trim(str(t['XN']))) > 0 && len(trim(str(t['XQ']))) > 0 })) > 0",
+      "error": "未读取到教务当前学期，请重新登录后再试",
+      "outputs": [
+        [
+          "knownTerms",
+          "termList(body)"
+        ],
+        [
+          "currentYear",
+          "str(currentTerm(body)['XN'])"
+        ],
+        [
+          "currentSemester",
+          "str(currentTerm(body)['XQ'])"
+        ]
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "timetable",
+      "kind": "timetable",
+      "title": "学期课表",
+      "action": "同步课表",
+      "request": {
+        "method": "POST",
+        "url": "origin + '/xszykb/queryxszykbzong'",
+        "headers": {
+          "Cookie": "cookie",
+          "X-Requested-With": "'XMLHttpRequest'",
+          "Accept": "'application/json, text/javascript, */*; q=0.01'"
+        },
+        "contentType": "application/x-www-form-urlencoded",
+        "body": [
+          [
+            "xn",
+            "str(courseYear == null ? currentYear : courseYear)"
+          ],
+          [
+            "xq",
+            "str(courseTerm == null ? currentSemester : courseTerm)"
+          ]
+        ]
+      },
+      "once": true,
+      "term": "str(courseYear == null ? currentYear : courseYear) + '-' + str(courseTerm == null ? currentSemester : courseTerm)",
+      "maxSections": "12",
+      "rows": "filter(termList(body), fn(row) {\n    dayOf(row) >= 1 && dayOf(row) <= 7 && sectionNumber(row['KSJC']) > 0 && sectionNumber(row['JSJC']) >= sectionNumber(row['KSJC']) && sectionNumber(row['JSJC']) <= 12 &&\n    len(lines(row)) >= 2 && !contains(lines(row)[0], '考试】') && len(courseWeeks(row)) > 0\n})",
+      "row": {
+        "name": "lines(row)[0]",
+        "code": "''",
+        "teacher": "let t = regexFirst(lines(row)[1], '^\\\\[([^\\\\]]+)\\\\]$', 1); len(t) > 0 ? t : '未知'",
+        "room": "place(row)",
+        "day": "dayOf(row)",
+        "sections": "[sectionNumber(row['KSJC']), sectionNumber(row['JSJC'])]",
+        "weeks": "courseWeeks(row)"
+      },
+      "fallback": {
+        "candidates": "map(filter(knownTerms, fn(t) { str(t['SFDQXQ']) != '1' && (str(t['XN']) == currentYear || str(t['XN']) == str(int(substring(currentYear, 0, 4)) - 1) + '-' + substring(currentYear, 0, 4)) }), fn(t) { { courseYear: str(t['XN']), courseTerm: str(t['XQ']) } })",
+        "maxTries": 4
+      }
+    },
+    {
+      "id": "grades",
+      "kind": "records",
+      "title": "成绩查询",
+      "action": "查询成绩",
+      "request": {
+        "method": "POST",
+        "url": "origin + '/cjgl/grcjcx/grcjcx'",
+        "headers": {
+          "Cookie": "cookie",
+          "X-Requested-With": "'XMLHttpRequest'",
+          "Accept": "'application/json, text/javascript, */*; q=0.01'"
+        },
+        "contentType": "application/json",
+        "bodyJson": "{xn: null, xq: null, kcmc: null, cxbj: '-1', pylx: '1', current: 1, pageSize: 500, sffx: null}"
+      },
+      "check": "int(body['code']) == 200 && body['content']['total'] != null && int(body['content']['total']) == len(gradeRows(body))",
+      "error": "未取得完整成绩，请重新登录教务系统后再试",
+      "rows": "let rows = gradeRows(body);\nlet indices = range(0, len(rows));\nlet newest = map(indices, fn(i) { len(rows) - 1 - i });\nlet chosen = toMap(flatMap([false, true], fn(passed) {\n  map(filter(newest, fn(i) { gradePassed(rows[i]) == passed }), fn(i) { [gradeKey(rows, i), i] })\n}));\nmap(filter(indices, fn(i) { chosen[gradeKey(rows, i)] == i }), fn(i) { rows[i] })",
+      "rowTitle": "str(row['kcmc'])",
+      "columns": [
+        {
+          "label": "学期",
+          "expr": "str(row['xnxqmc'])",
+          "key": "term"
+        },
+        {
+          "label": "成绩",
+          "expr": "gradeScore(row)",
+          "key": "score"
+        },
+        {
+          "label": "学分",
+          "expr": "let score = gradeScore(row); gradePassed(row) || contains(score, '不及格') || contains(score, '未通过') || contains(score, 'FAIL') || len(regexFirst(score, '^(\\\\d+)(?:\\\\.\\\\d+)?$', 1)) > 0 ? str(row['xf']) : ''",
+          "key": "credits"
+        },
+        {
+          "label": "课程性质",
+          "expr": "str(row['kcxz'])",
+          "key": "type"
+        },
+        {
+          "label": "课程类别",
+          "expr": "str(row['kclb'])",
+          "key": "category"
+        },
+        {
+          "label": "考试性质",
+          "expr": "str(row['bkcx'])"
+        }
+      ]
+    },
+    {
+      "id": "exams",
+      "kind": "records",
+      "title": "考试安排",
+      "action": "查询考试",
+      "request": {
+        "method": "POST",
+        "url": "origin + '/kscxtj/queryXsksByxhListByHd'",
+        "contentType": "application/x-www-form-urlencoded; charset=UTF-8",
+        "headers": {
+          "Cookie": "cookie",
+          "X-Requested-With": "'XMLHttpRequest'",
+          "Accept": "'application/json, text/javascript, */*; q=0.01'"
+        },
+        "body": [
+          [
+            "ppylx",
+            "'1'"
+          ],
+          [
+            "pkkyx",
+            "''"
+          ],
+          [
+            "pxn",
+            "currentYear"
+          ],
+          [
+            "pxq",
+            "currentSemester"
+          ],
+          [
+            "pageNum",
+            "str(page)"
+          ],
+          [
+            "pageSize",
+            "str(pageSize)"
+          ]
+        ]
+      },
+      "pagination": {
+        "size": 5,
+        "total": "int(body['total'])",
+        "maxPages": 50
+      },
+      "check": "body['total'] != null",
+      "error": "查询考试失败，请重新登录教务系统后再试",
+      "rows": "filter(largestRows(body), fn(row) { len(trim(str(row['KCMC']))) > 0 })",
+      "rowTitle": "str(row['KCMC'])",
+      "columns": [
+        {
+          "label": "考试时间",
+          "expr": "let date = str(row['KSRQ']);\nlet local = str(row['KSRQ2']);\nlet month = regexFirst(local, '(\\\\d{1,2})月', 1);\nlet day = regexFirst(local, '月(\\\\d{1,2})日', 1);\nlet time = trim(str(row['KSJTSJ']));\nlet year = substring(date, 0, 4);\nlet localYear = len(year) == 4 && substring(date, 5, 7) == '12' && (month == '1' || month == '01') ? str(int(year) + 1) : year;\nlen(year) == 4 && len(month) > 0 && len(day) > 0 && len(time) > 0 ? localYear + '年' + month + '月' + day + '日 ' + time : ''",
+          "key": "time"
+        },
+        {
+          "label": "考试地点",
+          "expr": "str(pick(row, ['CDMC', 'CDDM']))",
+          "key": "location"
+        },
+        {
+          "label": "座位号",
+          "expr": "str(row['ZWH'])",
+          "key": "seat"
+        },
+        {
+          "label": "考试类型",
+          "expr": "str(row['KSSJDMC'])",
+          "key": "examName"
+        },
+        {
+          "label": "备注",
+          "expr": "stripTags(str(row['JKJSBZ']))",
+          "key": "note"
+        }
+      ]
+    }
+  ]
+}

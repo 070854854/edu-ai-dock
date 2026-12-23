@@ -2,7 +2,7 @@
   "protocol_version": 2,
   "id": "sdua",
   "name": "山东航空学院教务（URP）",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "maintainer": "Miccccy",
   "category": "school",
   "description": "山东航空学院 URP 综合教务适配：在校园网或学校 VPN 下登录教务并导入 Cookie，可同步学期课表、查询历年成绩与考试安排。",
@@ -55,7 +55,13 @@
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json'",
           "Referer": "trim(baseUrl) + '/student/courseSelect/thisSemesterCurriculum/index'"
-        }
+        },
+        "body": [
+          [
+            "_",
+            "'1'"
+          ]
+        ]
       },
       "check": "contains(str(body), 'dateList=')",
       "error": "课表数据加载失败：请确认当前学期有课表并重新导入 Cookie",
@@ -130,7 +136,13 @@
           "X-Requested-With": "'XMLHttpRequest'",
           "Accept": "'application/json'",
           "Referer": "trim(baseUrl) + '/student/courseSelect/thisSemesterCurriculum/index'"
-        }
+        },
+        "body": [
+          [
+            "_",
+            "'1'"
+          ]
+        ]
       },
       "once": true,
       "mergeAdjacent": true,

@@ -441,7 +441,7 @@
       "id": "sdua",
       "name": "山东航空学院教务（URP）",
       "description": "山东航空学院 URP 综合教务适配：在校园网或学校 VPN 下登录教务并导入 Cookie，可同步学期课表、查询历年成绩与考试安排。",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "maintainer": "Miccccy",
       "category": "school",
       "capabilities": [

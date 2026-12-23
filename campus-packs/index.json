@@ -55,7 +55,7 @@
       "id": "zfsoft",
       "name": "正方教务（jwglxt 网页版）",
       "description": "正方新版教务（jwglxt）通用适配：登录教务网页后复制完整 Cookie 填入，自动推断当前学年学期并按校历同步课表，查询全学期成绩与考试安排。",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "maintainer": "NexioSchedule",
       "category": "tool",
       "capabilities": [
@@ -643,6 +643,29 @@
         }
       ],
       "path": "packs/ytu.json"
+    },
+    {
+      "id": "gzjd",
+      "name": "贵州机电职业技术学院教务（正方 V9）",
+      "description": "贵州机电职业技术学院正方 V9 教务：自动登录学号密码，自动推断当前学年学期并按校历同步课表，查询成绩与考试安排。",
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "成绩查询"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        }
+      ],
+      "path": "packs/gzjd.json"
     }
   ]
 }

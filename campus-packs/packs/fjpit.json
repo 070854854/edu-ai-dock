@@ -2,7 +2,7 @@
   "protocol_version": 2,
   "id": "fjpit",
   "name": "福建信息职业技术学院教务",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "maintainer": "Panda君",
   "category": "school",
   "description": "福建信息职业技术学院（福信智慧教务）：本地保存学号与密码自动登录，支持学期课表同步（含校历与作息时间）、全学期成绩查询、考试安排与培养方案学分查询。\n已测试可正常使用，有问题请前往Issues反馈",
@@ -361,25 +361,17 @@
         },
         {
           "key": "type",
-          "label": "课程性质",
+          "label": "性质",
           "expr": "let raw = trim(str(row['kcxz'])); let mapped = kcxzDict[raw]; mapped != null && len(trim(str(mapped))) > 0 ? trim(str(mapped)) : raw"
         },
         {
           "key": "category",
-          "label": "课程类别",
+          "label": "类别",
           "expr": "let raw = trim(str(row['kclb'])); let code = len(raw) > 0 ? raw : trim(str(planCatMap[trim(str(row['kcdm']))])); let mapped = kclbDict[code]; mapped != null && len(trim(str(mapped))) > 0 ? trim(str(mapped)) : code"
         },
         {
-          "label": "成绩属性",
-          "expr": "let c = trim(str(row['cjsx'])); c == '10' ? '初修' : (c == '11' ? '补考' : (c == '12' ? '重修' : (c == '13' ? '更正' : (c == '14' ? '认定' : (c == '19' ? '缓考' : (c == '20' ? '追加' : (c == '30' ? '删除' : c)))))))"
-        },
-        {
-          "label": "是否通过",
-          "expr": "let t = trim(str(row['tgbz'])); t == '1' ? '通过' : (t == '0' ? '不通过' : '')"
-        },
-        {
-          "label": "课程代码",
-          "expr": "trim(str(row['kcdm']))"
+          "label": "修读",
+          "expr": "let c = trim(str(row['cjsx'])); c == '10' ? '' : (c == '11' ? '补考' : (c == '12' ? '重修' : (c == '13' ? '更正' : (c == '14' ? '认定' : (c == '19' ? '缓考' : (c == '20' ? '追加' : (c == '30' ? '删除' : c)))))))"
         }
       ]
     },
@@ -528,29 +520,9 @@
       "check": "body != null && trim(str(body['code'])) == '1' && body['data'] != null && body['data']['items'] != null",
       "message": "body != null ? str(body['msg']) : ''",
       "error": "查询培养方案学分失败，请稍后重试",
-      "rows": "let items = body['data']['items'];\nlet hasStat = studyStat != null && len(trim(str(studyStat['studyProgress']))) > 0;\nlet statRows = hasStat ? [{\n  title: '学分完成进度',\n  required: '',\n  group: '学分完成进度',\n  match: '',\n  count: '',\n  progress: textProgressBar(studyStat['studyProgress']),\n  earned: trim(str(studyStat['gotCourseScore'])) + ' / ' + trim(str(studyStat['allCourseScore'])),\n  avgScore: trim(str(studyStat['avgCourseScore'])),\n  rank: trim(str(studyStat['classRank'])) + (len(trim(str(studyStat['classCount']))) > 0 ? ' / ' + trim(str(studyStat['classCount'])) : ''),\n  failed: trim(str(studyStat['noPassedCount'])) + '门 ' + trim(str(studyStat['noPassedScore'])) + '学分'\n}] : [];\nlet catRows = flatMap(kclbList, fn(d) {\n  let val = trim(str(d['dictValue']));\n  let label = trim(str(d['dictLabel']));\n  let matched = filter(items, fn(it) { trim(str(it['courseCategory'])) == val });\n  len(matched) > 0 ? [{\n    title: label,\n    required: sumCredits(matched),\n    group: '毕业学分要求',\n    match: 'category',\n    count: str(len(matched)) + '门',\n    progress: '',\n    earned: '',\n    avgScore: '',\n    rank: '',\n    failed: ''\n  }] : []\n});\nlet typeRows = flatMap(kclxList, fn(d) {\n  let val = trim(str(d['dictValue']));\n  let label = trim(str(d['dictLabel']));\n  let matched = filter(items, fn(it) { trim(str(it['courseType'])) == val });\n  len(matched) > 0 ? [{\n    title: label,\n    required: sumCredits(matched),\n    group: '课程类型学分要求',\n    match: 'type',\n    count: str(len(matched)) + '门',\n    progress: '',\n    earned: '',\n    avgScore: '',\n    rank: '',\n    failed: ''\n  }] : []\n});\nflatMap([statRows, catRows, typeRows], fn(g) { g })",
+      "rows": "let items = body['data']['items'];\nlet hasStat = studyStat != null && len(trim(str(studyStat['studyProgress']))) > 0;\nlet statAllRaw = hasStat ? regexFirst(trim(str(studyStat['allCourseScore'])), '^[0-9]+(?:\\\\.[0-9]+)?$', 0) : '';\nlet statReq = len(statAllRaw) > 0 && statAllRaw != '0' ? statAllRaw : '100';\nlet statGot = hasStat ? trim(str(studyStat['gotCourseScore'])) : '';\nlet statRank = hasStat ? trim(str(studyStat['classRank'])) : '';\nlet statCnt = hasStat ? trim(str(studyStat['classCount'])) : '';\nlet statGroup = '学分完成进度' + (len(statGot) > 0 && len(statAllRaw) > 0 ? ' · 已修 ' + statGot + '/' + statAllRaw : '') + (len(statRank) > 0 ? ' · 排名 ' + statRank + (len(statCnt) > 0 ? '/' + statCnt : '') : '');\nlet statRows = hasStat ? [{\n  title: textProgressBar(studyStat['studyProgress']),\n  required: statReq,\n  group: statGroup,\n  match: 'title',\n  count: ''\n}] : [];\nlet catRows = flatMap(kclbList, fn(d) {\n  let val = trim(str(d['dictValue']));\n  let label = trim(str(d['dictLabel']));\n  let matched = filter(items, fn(it) { trim(str(it['courseCategory'])) == val });\n  len(matched) > 0 ? [{\n    title: label,\n    required: sumCredits(matched),\n    group: '毕业学分要求',\n    match: 'category',\n    count: str(len(matched)) + '门'\n  }] : []\n});\nlet typeRows = flatMap(kclxList, fn(d) {\n  let val = trim(str(d['dictValue']));\n  let label = trim(str(d['dictLabel']));\n  let matched = filter(items, fn(it) { trim(str(it['courseType'])) == val });\n  len(matched) > 0 ? [{\n    title: label,\n    required: sumCredits(matched),\n    group: '课程类型学分要求',\n    match: 'type',\n    count: str(len(matched)) + '门'\n  }] : []\n});\nflatMap([statRows, catRows, typeRows], fn(g) { g })",
       "rowTitle": "row['title']",
       "columns": [
-        {
-          "label": "完成进度",
-          "expr": "row['progress']"
-        },
-        {
-          "label": "已修学分",
-          "expr": "row['earned']"
-        },
-        {
-          "label": "平均学分",
-          "expr": "row['avgScore']"
-        },
-        {
-          "label": "班级排名",
-          "expr": "row['rank']"
-        },
-        {
-          "label": "不及格",
-          "expr": "row['failed']"
-        },
         {
           "key": "required",
           "label": "要求学分",

@@ -712,6 +712,29 @@
         }
       ],
       "path": "packs/hnie.json"
+    },
+    {
+      "id": "zua",
+      "name": "郑州航空工业管理学院教务",
+      "description": "郑州航空工业管理学院教务系统（树维 EAMS）：在教务网页登录后导入 Cookie（点“前往获取”自动读取），自动推断当前学年学期，支持整学期课表、全学期成绩查询与考试安排查询。教务站点仅支持 http 访问。",
+      "version": "2.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "成绩查询"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        }
+      ],
+      "path": "packs/zua.json"
     }
   ]
 }

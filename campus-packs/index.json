@@ -268,8 +268,8 @@
     {
       "id": "hueb",
       "name": "河北经贸大学教务（WebVPN）",
-      "description": "河北经贸大学正方教务：登录 WebVPN 教务网页后复制完整 Cookie 填入，自动推断当前学年学期并按校历同步课表，查询全学期成绩与考试安排。",
-      "version": "1.0.0",
+      "description": "河北经贸大学正方教务（WebVPN）：自动识别统一身份认证验证码并完成 WebVPN 与正方教务登录，自动推断当前学年学期并按校历同步课表，查询全学期成绩与考试安排。",
+      "version": "1.1.0",
       "maintainer": "NexioSchedule",
       "category": "school",
       "capabilities": [

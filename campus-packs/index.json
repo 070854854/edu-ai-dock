@@ -54,8 +54,8 @@
     {
       "id": "zfsoft",
       "name": "正方教务（jwglxt 网页版）",
-      "description": "正方新版教务（jwglxt）适配：登录教务网页后复制 Cookie 填入，可同步课表、查询成绩与考试安排。",
-      "version": "1.0.1",
+      "description": "正方新版教务（jwglxt）通用适配：登录教务网页后复制完整 Cookie 填入，自动推断当前学年学期并按校历同步课表，查询全学期成绩与考试安排。",
+      "version": "1.0.2",
       "maintainer": "NexioSchedule",
       "category": "tool",
       "capabilities": [
@@ -264,6 +264,29 @@
         }
       ],
       "path": "packs/swu.json"
+    },
+    {
+      "id": "hueb",
+      "name": "河北经贸大学教务（WebVPN）",
+      "description": "河北经贸大学正方教务：登录 WebVPN 教务网页后复制完整 Cookie 填入，自动推断当前学年学期并按校历同步课表，查询全学期成绩与考试安排。",
+      "version": "1.0.0",
+      "maintainer": "NexioSchedule",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "成绩查询"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        }
+      ],
+      "path": "packs/hueb.json"
     },
     {
       "id": "lyu",

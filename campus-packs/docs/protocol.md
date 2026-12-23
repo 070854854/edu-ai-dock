@@ -250,7 +250,7 @@
 | `url` | 是 | 表达式，求值后为完整 URL |
 | `vars` | 否 | 请求内顺序求值的局部变量，供 `url`/`headers`/`body` 引用 |
 | `headers` | 否 | 请求头，值是表达式；固定值写成带引号的字符串字面量 |
-| `body` | 否 | 请求参数，值是表达式；`GET` 拼查询串，其余按 `contentType` 编码为表单或 JSON |
+| `body` | 否 | 请求参数，值是表达式；`GET` 拼查询串，其余按 `contentType` 编码为表单或 JSON。**POST/PUT/DELETE 必须提供非空 `body` 或 `bodyJson`**（客户端 OkHttp 不接受无请求体的 POST；无参数表单可用 `[["_", "'1'"]]`） |
 | `bodyJson` | 否 | 整个请求体的结构化表达式（对象/数组字面量或 `toMap`），直接序列化为 JSON 发送，**不做逐值字符串化**，用于嵌套 JSON 接口（如派拉 esc-sso `doLogin` 的 `dataField` 子对象）。声明后优先于 `body`；仅非 GET 且 `contentType` 含 json 时生效 |
 | `contentType` | 否 | 默认 `application/x-www-form-urlencoded` |
 | `raw` | 否 | 默认 `false`；`true` 时响应不解析 JSON，直接作为纯文本 `body`（用于 HTML 页面） |

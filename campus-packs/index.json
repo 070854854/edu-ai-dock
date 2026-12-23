@@ -666,6 +666,29 @@
         }
       ],
       "path": "packs/gzjd.json"
+    },
+    {
+      "id": "qdu",
+      "name": "青岛大学教务",
+      "description": "青岛大学强智教务（xjw.qdu.edu.cn）：学号密码自动登录，按校历同步学期课表，支持课程成绩与考试安排查询。",
+      "version": "1.0.0",
+      "maintainer": "silen-xr",
+      "category": "school",
+      "capabilities": [
+        {
+          "id": "timetable",
+          "title": "学期课表"
+        },
+        {
+          "id": "grades",
+          "title": "课程成绩"
+        },
+        {
+          "id": "exams",
+          "title": "考试安排"
+        }
+      ],
+      "path": "packs/qdu.json"
     }
   ]
 }
